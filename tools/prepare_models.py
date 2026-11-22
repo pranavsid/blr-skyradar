@@ -1,40 +1,51 @@
 """Download the open-source aircraft models and normalize them for deck.gl.
 
-Each source .glb ships with its own axis convention and unit scale (some are in
-centimetres, some are Y-up, some face -Z). deck.gl's ScenegraphLayer works in
-ENU metres (x = east, y = north, z = up), so this script wraps every model in a
-new root node that:
-  * points the nose along +Y (north) and the fin along +Z (up), right wing +X
-  * rescales the airframe to its real-world fuselage length in metres
-  * centres it horizontally on the origin with the lowest point (gear) at z = 0
-Nose / up detection is automatic: the smallest extent is "up"; of the other two
-axes the one that is NOT mirror-symmetric is the fuselage; the vertical fin sits
-at the tail, so the nose is the opposite end. Only the JSON chunk changes, so
-textures and meshes are untouched.
+Airframes come from Flightradar24/fr24-3d-models (GPL-2.0): 15k-45k triangles each with
+proper engines, flap-track fairings and gear, far more detailed than the earlier amvlab set.
+They ship as glTF 1.0, so each one goes through this pipeline:
+  1. convert glTF 1.0 -> 2.0 with gltf-pipeline (npx)
+  2. wrap the model in a new root node that points the nose along +Y (north), the fin
+     along +Z (up) and the right wing along +X, rescales it to the real fuselage length
+     (and, optionally, wingspan) in metres, centres it and puts the wheels on z = 0
+  3. strip the manufacturer demo liveries (Boeing blue, Airbus navy) from the textures,
+     keeping windows, doors and panel lines, so the app's airline tint reads cleanly;
+     textures are capped at 1024 px
+  4. dedup, weld and join the geometry with gltf-transform (npx), which roughly halves the
+     files and cuts the draw calls by an order of magnitude
+Nose / up detection is automatic: the smallest extent is "up"; of the other two axes the
+one that is NOT mirror-symmetric is the fuselage; the vertical fin sits at the tail, so the
+nose is the opposite end.
 
-The B737 "nologo" texture has a dark green fuselage baked in, which would fight the
-airline tint, so its dark-green pixels are repainted neutral white (needs Pillow).
-
-Run:  uv run --with numpy --with pillow python tools/prepare_models.py
-Models: amvlab/aircraft-models (CC BY 4.0), CesiumGS Cesium_Air (Apache 2.0).
+Run (needs Node for npx):
+    uv run --with numpy --with pillow python tools/prepare_models.py [slot ...]
+Models: Flightradar24/fr24-3d-models (GPL-2.0), CesiumGS Cesium_Air (Apache 2.0) fallback.
 """
-import json, struct, pathlib, urllib.request
+import io, json, struct, subprocess, sys, pathlib, urllib.request
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent
 RAW = ROOT / "raw_models"
 OUT = ROOT.parent / "static" / "models"
-AMV = "https://raw.githubusercontent.com/amvlab/aircraft-models/main/models/{}_nologo.glb"
+FR24 = "https://raw.githubusercontent.com/Flightradar24/fr24-3d-models/master/models/{}.glb"
 CESIUM = "https://raw.githubusercontent.com/CesiumGS/cesium/main/Apps/SampleData/models/CesiumAir/Cesium_Air.glb"
+GLTF_PIPELINE = ["npx", "-y", "gltf-pipeline@4"]
+GLTF_TRANSFORM = ["npx", "-y", "@gltf-transform/cli@4"]
+MAX_TEXTURE = 1024
 
-# name -> (source url, real fuselage length in metres)
+# app slot -> (source url, real fuselage length m, real wingspan m or None = keep proportions)
 MODELS = {
-    "a320": (AMV.format("A320"), 37.6),
-    "b737": (AMV.format("B737"), 39.5),
-    "b787": (AMV.format("B787"), 56.7),
-    "a350": (AMV.format("A350"), 66.8),
-    "a380": (AMV.format("A380"), 72.7),
-    "fallback": (CESIUM, 37.6),  # scaled up to stand in for an A320
+    "a320": (FR24.format("a320"), 37.6, None),
+    "a321": (FR24.format("a321"), 44.5, None),
+    "b737": (FR24.format("b738"), 39.5, None),
+    "b787": (FR24.format("b788"), 56.7, None),
+    "a330": (FR24.format("a333"), 63.7, None),
+    "a350": (FR24.format("a359"), 66.8, None),
+    "b777": (FR24.format("b773"), 73.9, None),
+    "a380": (FR24.format("a380"), 72.7, None),
+    # ATR 72 built from the ATR 42 airframe: stretched along the fuselage more than the wing
+    "atr": (FR24.format("atr42"), 27.2, 27.05),
+    "bizjet": (FR24.format("citation"), 22.0, None),
+    "fallback": (CESIUM, 37.6, None),  # scaled up to stand in for an A320
 }
 COMP = {5126: (np.float32, 4)}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -128,23 +139,60 @@ def replace_image(j, binchunk, img_index, new_bytes):
     return bytes(out)
 
 
-def neutralize_green(j, binchunk):
-    import io
+def image_bytes(j, binchunk, img_index):
+    bv = j["bufferViews"][j["images"][img_index]["bufferView"]]
+    return binchunk[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]]
+
+
+def strip_livery(j, binchunk, name):
+    """Repaint saturated livery pixels light grey and cap texture size; greys are kept."""
     from PIL import Image
-    bv = j["bufferViews"][j["images"][0]["bufferView"]]
-    raw = binchunk[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]]
-    im = Image.open(io.BytesIO(raw)).convert("RGBA")
-    a = np.array(im).astype(int)
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    green = (g > r + 12) & (g > b + 4) & (g < 170)
-    shade = np.clip(205 + (g - g[green].mean() if green.any() else 0) * 0.6, 170, 245)
-    for c in range(3):
-        a[..., c] = np.where(green, shade, a[..., c])
-    buf = io.BytesIO()
-    Image.fromarray(a.astype(np.uint8), "RGBA").save(buf, format="PNG", optimize=True)
-    j["images"][0]["mimeType"] = "image/png"
-    print(f"  b737: repainted {int(green.sum())} green texture pixels")
-    return replace_image(j, binchunk, 0, buf.getvalue())
+    for i in range(len(j.get("images", []))):
+        im = Image.open(io.BytesIO(image_bytes(j, binchunk, i)))
+        alpha = im.mode in ("RGBA", "LA", "P") and "A" in im.convert("RGBA").getbands()
+        im = im.convert("RGBA" if alpha else "RGB")
+        if max(im.size) > MAX_TEXTURE:
+            k = MAX_TEXTURE / max(im.size)
+            im = im.resize((max(1, round(im.size[0] * k)), max(1, round(im.size[1] * k))), Image.LANCZOS)
+        a = np.array(im).astype(int)
+        rgb = a[..., :3]
+        sat = rgb.max(-1) - rgb.min(-1)
+        livery = sat > 24
+        if livery.any():
+            lum = rgb.mean(-1)
+            shade = np.clip(226 + (lum - lum[livery].mean()) * 0.08, 214, 240)
+            for c in range(3):
+                a[..., c] = np.where(livery, shade, a[..., c])
+        buf = io.BytesIO()
+        out = Image.fromarray(a.astype(np.uint8), im.mode)
+        if alpha and (a[..., 3] < 255).any():
+            out.save(buf, format="PNG", optimize=True); mime = "image/png"
+        else:
+            out.convert("RGB").save(buf, format="JPEG", quality=88); mime = "image/jpeg"
+        j["images"][i]["mimeType"] = mime
+        binchunk = replace_image(j, binchunk, i, buf.getvalue())
+        print(f"  {name}: image {i} {im.size[0]}x{im.size[1]}, repainted {int(livery.sum())} livery px")
+    return binchunk
+
+
+def ensure_gltf2(src):
+    """FR24 files are glTF 1.0; convert once with gltf-pipeline, cached next to the raw file."""
+    if struct.unpack("<I", src.read_bytes()[4:8])[0] == 2:
+        return src
+    v2 = src.with_name(src.stem + "_v2.glb")
+    if not v2.exists():
+        subprocess.run([*GLTF_PIPELINE, "-i", str(src), "-o", str(v2)], check=True)
+    return v2
+
+
+def optimize(path):
+    """Dedup + weld + join in place. No quantization (luma.gl rejects 3-component int16
+    positions), GPU instancing or palettes: deck.gl 9.1 cannot read them."""
+    tmp = path.with_name(path.stem + ".opt.glb")
+    subprocess.run([*GLTF_TRANSFORM, "optimize", str(path), str(tmp), "--compress", "false",
+                    "--texture-compress", "false", "--simplify", "false", "--instance", "false",
+                    "--palette", "false"], check=True, stdout=subprocess.DEVNULL)
+    tmp.replace(path)
 
 
 def symmetry_error(p, axis):
@@ -153,15 +201,15 @@ def symmetry_error(p, axis):
     return np.abs(a + a[::-1]).mean() / (np.ptp(p[:, axis]) + 1e-9)
 
 
-def normalize(name, length_m):
-    url, _ = MODELS[name]
-    src = RAW / f"{name}.glb"
+def normalize(name):
+    url, length_m, span_m = MODELS[name]
+    src = RAW / (("fr24_" if "fr24" in url.lower() else "") + url.rsplit("/", 1)[1])
     if not src.exists():
         print(f"downloading {url}")
         src.write_bytes(urllib.request.urlopen(url, timeout=60).read())
-    j, binchunk = read_glb(src.read_bytes())
-    if name == "b737":
-        binchunk = neutralize_green(j, binchunk)
+    j, binchunk = read_glb(ensure_gltf2(src).read_bytes())
+    if name != "fallback":
+        binchunk = strip_livery(j, binchunk, name)
     p = world_points(j, binchunk)
     ext = np.ptp(p, axis=0)
     up = int(np.argmin(ext))
@@ -181,9 +229,11 @@ def normalize(name, length_m):
     right = np.cross(nose, upv)
     R = np.vstack([right, nose, upv])  # rows: new x, y, z expressed in old coords
     k = length_m / ext[lon]
+    side = int(np.flatnonzero(right)[0])
+    ks = span_m / ext[side] if span_m else k  # span (and height) scale; differs only for stretches
     M = np.eye(4)
-    M[:3, :3] = k * R
-    M[:3, 3] = -k * (R @ ctr)
+    M[:3, :3] = np.diag([ks, k, ks]) @ R
+    M[:3, 3] = -(M[:3, :3] @ ctr)
     # sit the wheels on z = 0 so aircraft on the runway are not half-buried in it
     M[2, 3] -= ((M[:3, :3] @ p.T).T + M[:3, 3])[:, 2].min()
     new_root = {"name": "enu_normalized", "matrix": M.T.flatten().tolist(),
@@ -192,13 +242,16 @@ def normalize(name, length_m):
     j["scenes"][j.get("scene", 0)]["nodes"] = [len(j["nodes"]) - 1]
     j.pop("animations", None) if name != "fallback" else None
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{name}.glb").write_bytes(write_glb(j, binchunk))
+    dst = OUT / f"{name}.glb"
+    dst.write_bytes(write_glb(j, binchunk))
+    if name != "fallback":
+        optimize(dst)
     q = (M[:3, :3] @ p.T).T + M[:3, 3]
     print(f"{name:9s} up={'xyz'[up]}{'+' if up_sign > 0 else '-'} nose={'xyz'[lon]}{'+' if -tail_sign > 0 else '-'} "
-          f"scale={k:.5f} -> span {np.ptp(q[:,0]):.1f} m, length {np.ptp(q[:,1]):.1f} m, height {np.ptp(q[:,2]):.1f} m")
+          f"scale={k:.5f} {dst.stat().st_size / 1e6:.2f} MB -> span {np.ptp(q[:,0]):.1f} m, length {np.ptp(q[:,1]):.1f} m, height {np.ptp(q[:,2]):.1f} m")
 
 
 if __name__ == "__main__":
     RAW.mkdir(exist_ok=True)
-    for name, (_, length) in MODELS.items():
-        normalize(name, length)
+    for name in sys.argv[1:] or MODELS:
+        normalize(name)

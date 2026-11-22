@@ -95,6 +95,18 @@ h1 { font-size: 15px; margin: 0; letter-spacing: .2px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
 .grid .k { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
 .grid .v { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.route { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--border); }
+.route .ap { display: flex; flex-direction: column; min-width: 0; width: 72px; flex: none; }
+.route .ap.to { text-align: right; }
+.route .ap b { font-size: 19px; font-weight: 700; letter-spacing: .5px; line-height: 1.1; }
+.route .ap span { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route .ap.unknown b { color: var(--muted); }
+.route .leg { flex: 1; min-width: 0; }
+.route .bar { position: relative; height: 3px; border-radius: 2px; background: rgba(148,163,184,.25); margin: 8px 6px 7px; }
+.route .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: var(--accent); transition: width .6s; }
+.route .leg-plane { position: absolute; top: 50%; left: 0; width: 15px; height: 15px; fill: var(--text); transform: translate(-50%, -50%) rotate(90deg); transition: left .6s; filter: drop-shadow(0 0 4px rgba(6,182,212,.7)); }
+.route .leg-note { font-size: 10.5px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route .leg-note.warn { color: var(--amber); }
 .card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 8px; }
 .meta { font-size: 10.5px; color: var(--muted); }
 .mini-switch { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; user-select: none; }

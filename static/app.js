@@ -22,7 +22,7 @@
   ];
   const RUNWAY_WIDTH_M = 45;
   const ILS_LEN_M = 15000;
-  const MODELS = ['a320', 'b737', 'b787', 'a350', 'a380'];
+  const MODELS = ['a320', 'a321', 'b737', 'b787', 'a330', 'a350', 'b777', 'a380', 'atr', 'bizjet'];
   const BAND = {
     low: [16, 185, 129],   // < 1,500 m MSL
     mid: [245, 158, 11],   // 1,500 - 4,500 m
@@ -43,6 +43,8 @@
     lastFetch: 0,
     lastResponse: null,
     modelOverride: {},      // model -> 'fallback' if a .glb failed to load
+    routes: new Map(),      // 'mode:callsign' -> {t, pending, data} from /api/route
+    modelsSeen: new Set(),  // models are ~1-2 MB each, so a layer is only created once a plane needs it
     pendingFly: false,
     hover: null,
   };
@@ -277,6 +279,89 @@
     $('cDist').textContent = `${fmt(distM(d.lon, d.lat, VOBL.lon, VOBL.lat) / 1852, 1)} NM`;
     $('cCat').textContent = p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
     $('cMeta').textContent = `ICAO ${p.icao24.toUpperCase()}${p.registration ? ' · ' + p.registration : ''}${p.typecode ? ' · ' + p.typecode : ''}${p.squawk ? ' · SQ ' + p.squawk : ''}`;
+    renderRoute(p, d);
+  }
+
+  // ------------------------------------------------------------------ route strip (origin -> destination)
+  const HOME_AP = {iata: 'BLR', icao: 'VOBL', city: 'Bengaluru', name: 'Kempegowda International Airport', lat: VOBL.lat, lon: VOBL.lon};
+  const ROUTE_RETRY_MS = 60000;
+  const routeMode = () => (state.lastResponse && state.lastResponse.source === 'demo' ? 'demo' : 'live');
+
+  /** Great-circle distance in NM (routes span continents, so the flat distM is not enough). */
+  function gcNM(lon1, lat1, lon2, lat2) {
+    const p1 = lat1 * D2R, p2 = lat2 * D2R, dp = p2 - p1, dl = (lon2 - lon1) * D2R;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return (2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(a)))) / 1852;
+  }
+
+  /** Cached /api/route lookup; final once found or known-unknown, retried after errors. */
+  function ensureRoute(p) {
+    const cs = (p.callsign || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,8}$/.test(cs)) return null;
+    const key = `${routeMode()}:${cs}`;
+    const r = state.routes.get(key);
+    if (r && (r.pending || (r.data && (r.data.found || !r.data.error)) || Date.now() - r.t < ROUTE_RETRY_MS)) return r;
+    const entry = {t: Date.now(), pending: true, data: r ? r.data : null};
+    state.routes.set(key, entry);
+    fetch(`/api/route?callsign=${encodeURIComponent(cs)}&mode=${routeMode()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { entry.data = data; })
+      .catch(() => { entry.data = {found: false, error: 'Route lookup failed'}; })
+      .finally(() => { entry.pending = false; entry.t = Date.now(); updateCard(); });
+    return entry;
+  }
+
+  function setAp(el, ap, unknownLabel) {
+    if (ap && ap.icao === 'VOBL') ap = {...ap, city: HOME_AP.city};  // adsbdb still says "Bangalore"
+    el.classList.toggle('unknown', !ap);
+    el.querySelector('b').textContent = ap ? (ap.iata || ap.icao) : '?';
+    el.querySelector('span').textContent = ap ? (ap.city || ap.name) : unknownLabel;
+    el.title = ap ? `${ap.name}${ap.city ? ', ' + ap.city : ''}${ap.country ? ', ' + ap.country : ''} (${ap.icao})` : `${unknownLabel[0].toUpperCase()}${unknownLabel.slice(1)} not in the route database`;
+  }
+
+  function renderRoute(p, d) {
+    const box = $('cRoute'), note = $('rNote');
+    const entry = ensureRoute(p);
+    const data = entry && entry.data;
+    const found = !!(data && data.found);
+    const disagrees = found && data.plausible === false;
+    let o = found && !disagrees ? data.origin : null;
+    let dst = found && !disagrees ? data.destination : null;
+    // The radar already knows one end for BLR traffic, even when the database has no route.
+    if (p.category === 'arrival') dst = dst || HOME_AP;
+    if (p.category === 'departure') o = o || HOME_AP;
+    if (!o && !dst) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    setAp($('rFrom'), o, 'origin');
+    setAp($('rTo'), dst, 'destination');
+
+    let f, text, full, warn = false;
+    const dO = o && o.lat != null ? gcNM(d.lon, d.lat, o.lon, o.lat) : null;
+    const dD = dst && dst.lat != null ? gcNM(d.lon, d.lat, dst.lon, dst.lat) : null;
+    if (dO != null && dD != null) {
+      f = dO / Math.max(dO + dD, 1e-6);
+      text = `${fmt(dD)} NM to go`;
+      full = `${fmt(dO)} NM flown · ${fmt(dD)} NM to go`;
+    } else if (dD != null) {
+      f = 0.82; text = `${fmt(dD)} NM to ${dst.iata || dst.icao}`;
+    } else if (dO != null) {
+      f = 0.18; text = `${fmt(dO)} NM from ${o.iata || o.icao}`;
+    } else {
+      f = 0.5; text = '';
+    }
+    if (p.on_ground && p.category === 'arrival' && dst && dst.icao === 'VOBL') text = 'Landed at BLR';
+    else if (p.on_ground && p.category === 'departure' && o && o.icao === 'VOBL') text = 'On the ground at BLR';
+    if (entry && entry.pending && !data) text = 'Looking up route…';
+    else if (disagrees) {
+      warn = true;
+      text = `Database says ${data.origin.iata || data.origin.icao} → ${data.destination.iata || data.destination.icao}, likely stale`;
+    } else if (data && data.error && !found) { warn = true; text = data.error; }
+    f = Math.min(0.97, Math.max(0.03, f));
+    $('rFill').style.width = `${(f * 100).toFixed(1)}%`;
+    $('rPlane').style.left = `${(f * 100).toFixed(1)}%`;
+    note.textContent = text;
+    note.title = full && text.endsWith('to go') ? full : text;
+    note.classList.toggle('warn', warn);
   }
 
   function select(icao) {
@@ -313,7 +398,7 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">amvlab</a> (CC BY 4.0)',
+    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
   const lighting = new LightingEffect({
@@ -421,6 +506,8 @@
     }
     for (const key of [...MODELS, 'fallback']) {
       const data = byModel[key] || [];
+      if (data.length) state.modelsSeen.add(key);
+      if (!state.modelsSeen.has(key)) continue;
       layers.push(new ScenegraphLayer({
         id: `aircraft-${key}`,
         data,

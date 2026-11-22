@@ -29,8 +29,10 @@ a single Web Service.
   unreachable or rate-limited, or on demand with `?mode=demo`.
 - **3D map**: MapLibre GL with Carto Dark Matter, 52° pitch, both runways with 15 km extended
   centrelines (the active arrival ends highlight), and 10 km range rings.
-- **3D aircraft**: deck.gl `ScenegraphLayer` with five low-poly airliners, tinted with the airline
-  livery and scaled with zoom (about 64 px at city zoom, true size when you zoom in near the runway).
+- **3D aircraft**: deck.gl `ScenegraphLayer` with ten detailed models from Flightradar24 (A320,
+  A321, 737, 787, A330, A350, 777, A380, ATR, business jet), picked from the ICAO type code when
+  the feed has it, else from the airline. Tinted with the airline livery, scaled with zoom (about
+  64 px at city zoom, true size near the runway), and loaded lazily only when a plane needs one.
 - **60 FPS dead reckoning**: between polls, aircraft move along their track at ground speed
   (following their turn rate), and corrections blend in over about 0.7 s when new data arrives.
 - **3D trails**: deck.gl `PathLayer` with per-vertex colour by MSL altitude:
@@ -38,6 +40,11 @@ a single Web Service.
 - **HUD**: aircraft count, inferred runway flow, Live/Demo switch, filter pills, and a
   click-to-follow card (callsign, airline, model, ft AGL and MSL, knots, ft/min) with a
   "Follow plane" camera lock. Dragging the map releases the lock; Esc closes the card.
+- **Route strip** on the card: origin and destination (IATA code and city) from the free
+  [adsbdb](https://www.adsbdb.com) callsign database, with a great-circle progress bar and
+  "NM to go". BLR is inferred as the destination for arrivals and the origin for departures when
+  the database has no route, and a database route that contradicts what the radar sees is flagged
+  as "likely stale".
 
 ## Project layout
 
@@ -48,11 +55,15 @@ backend/
   tracker.py     per-aircraft state, 40-point trails, AGL / pitch / bank / category, runway flow
   demo.py        deterministic 12-flight VOBL simulator
   airlines.py    callsign prefix -> airline, livery colour; ICAO type -> 3D model
+  routes.py      adsbdb callsign -> route lookup with caching, dedup and an upstream budget
   geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
-  models/        a320, b737, b787, a350, a380 .glb (+ fallback.glb), see ATTRIBUTION.md
-tools/prepare_models.py   downloads and normalises the .glb models (already done; output committed)
+  models/        a320, a321, b737, b787, a330, a350, b777, a380, atr, bizjet .glb (+ fallback.glb),
+                 see ATTRIBUTION.md
+tools/prepare_models.py   downloads and normalises the .glb models (already done; output committed).
+                          Needs Node (npx) for gltf-pipeline and gltf-transform; run with
+                          `uv run --with numpy --with pillow python tools/prepare_models.py [slot ...]`
 tests/test_backend.py     offline tests (OAuth, 429, fallback, trails, demo, API)
 render.yaml, requirements.txt
 ```
@@ -163,6 +174,22 @@ the build and start commands above.
 }
 ```
 
+`GET /api/route?callsign=UAE568&mode=live|demo`
+
+```jsonc
+{
+  "found": true,
+  "origin": {"icao": "OMDB", "iata": "DXB", "city": "Dubai", "name": "Dubai International", "lat": 25.25, "lon": 55.36},
+  "destination": {"icao": "VOBL", "iata": "BLR", "city": "Bengaluru", ...},
+  "plausible": true,        // false if the route does not touch VOBL the way the radar sees it
+  "source": "adsbdb",       // or "demo"
+  "error": null             // e.g. "Not on the radar" for callsigns not currently tracked
+}
+```
+
+Only callsigns currently on the radar are looked up (400 for malformed ones). Results are cached
+12 h, misses 1 h, upstream errors 2 min, with at most 30 upstream calls a minute.
+
 `GET /healthz` returns poller status.
 
 ## Implementation notes
@@ -194,7 +221,8 @@ the build and start commands above.
 
 - ADS-B data: [The OpenSky Network](https://opensky-network.org) (follow their terms of use) and
   [ADSB.lol](https://www.adsb.lol) (ODbL 1.0).
-- Aircraft models: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), CC BY 4.0
-  (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
+- Aircraft models: [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models),
+  GPL-2.0 (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
+- Routes: [adsbdb](https://www.adsbdb.com) callsign database.
 - Basemap: © [CARTO](https://carto.com/attributions), © OpenStreetMap contributors.
 - Runway coordinates are approximate and for visualisation only. Not for navigation.

@@ -209,3 +209,108 @@ def test_adsblol_429_backoff():
     feed, client = make_feed(handler, live_source="adsblol")
     run(feed.poll_once(client))
     assert 85 < feed.backoff_until - time.time() <= 90 and "ADSB.lol" in feed.last_error
+
+
+ADSBDB_BODY = {"response": {"flightroute": {
+    "callsign": "UAE568",
+    "origin": {"iata_code": "DXB", "icao_code": "OMDB", "name": "Dubai International Airport",
+               "municipality": "Dubai", "country_name": "United Arab Emirates", "latitude": 25.25, "longitude": 55.36},
+    "destination": {"iata_code": "BLR", "icao_code": "VOBL", "name": "Kempegowda International Airport",
+                    "municipality": "Bangalore", "country_name": "India", "latitude": 13.20, "longitude": 77.71}}}}
+
+
+def test_route_parse_and_plausibility():
+    from backend import routes
+    r = routes.parse_adsbdb(ADSBDB_BODY)
+    assert r["origin"]["iata"] == "DXB" and r["destination"]["icao"] == "VOBL" and r["origin"]["lat"] == 25.25
+    assert routes.parse_adsbdb({"response": "unknown callsign"}) is None
+    assert routes.plausible(r, "arrival") is True and routes.plausible(r, "departure") is False
+    assert routes.plausible(r, "overflight") is None
+
+
+def test_route_cache_hits_misses_dedup_and_budget(monkeypatch):
+    from backend import routes
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        if req.url.path.endswith("UAE568"):
+            return httpx.Response(200, json=ADSBDB_BODY)
+        return httpx.Response(404, json={"response": "unknown callsign"})
+
+    cache = routes.RouteCache()
+    cache._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    async def go():
+        a, b = await asyncio.gather(cache.lookup("UAE568"), cache.lookup("UAE568"))
+        assert a == b and a[0]["origin"]["iata"] == "DXB" and a[1] is None
+        assert (await cache.lookup("UAE568"))[0]["destination"]["iata"] == "BLR"  # cached
+        assert await cache.lookup("ZZZ999") == (None, None)  # unknown, cached as a miss
+        assert await cache.lookup("ZZZ999") == (None, None)
+        monkeypatch.setattr(routes, "MAX_UPSTREAM_PER_MIN", len(calls))
+        route, err = await cache.lookup("ABC123")
+        assert route is None and "busy" in err
+    run(go())
+    assert calls == ["/v0/callsign/UAE568", "/v0/callsign/ZZZ999"]
+
+
+def test_route_upstream_error_is_short_cached():
+    from backend import routes
+
+    def handler(req):
+        raise httpx.ConnectError("boom")
+
+    cache = routes.RouteCache()
+    cache._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    route, err = run(cache.lookup("IGO512"))
+    assert route is None and "unreachable" in err
+    assert cache._cache["IGO512"][0] - time.time() <= routes.ERROR_TTL_S
+    # a repeat inside the error window must still report the error, not "no route"
+    route, err = run(cache.lookup("IGO512"))
+    assert route is None and "unreachable" in err
+
+
+def test_parse_adsbdb_tolerates_odd_shapes():
+    from backend import routes
+    for bad in ([], "x", None, {"response": []}, {"response": {"flightroute": "x"}},
+                {"response": {"flightroute": {"origin": "x", "destination": []}}}):
+        assert routes.parse_adsbdb(bad) is None
+    ok = routes.parse_adsbdb({"response": {"flightroute": {
+        "origin": {"icao_code": "OMDB", "iata_code": "DXB", "latitude": "25.25", "longitude": None},
+        "destination": {"icao_code": "VOBL", "iata_code": "BLR", "municipality": 5}}}})
+    assert ok["origin"]["lat"] == 25.25 and ok["origin"]["lon"] is None
+    assert ok["destination"]["city"] == ""
+
+
+def test_api_route_demo_and_validation():
+    from fastapi.testclient import TestClient
+    from backend import demo
+    main.feed.live_source = "opensky"
+    main.feed.last_success = 0
+    main.feed.backoff_until = time.time() + 60
+    snap = {a["callsign"]: a for a in demo.snapshot()}
+    cs = next(iter(snap))
+    with TestClient(main.app) as c:
+        r = c.get(f"/api/route?callsign={cs}&mode=demo").json()
+        _, o, d = demo.DEMO_INFO[cs]
+        assert r["found"] and r["source"] == "demo"
+        assert r["origin"]["icao"] == o and r["destination"]["icao"] == d
+        if snap[cs]["category"] in ("arrival", "departure"):
+            assert r["plausible"] is True
+        assert c.get("/api/route?callsign=AB%2F..%2Fx&mode=demo").status_code in (400, 422)
+        gone = c.get("/api/route?callsign=NOPE123&mode=demo").json()
+        assert not gone["found"] and gone["error"] == "Not on the radar"
+        # live mode with no live data never calls adsbdb for unknown callsigns
+        assert c.get("/api/route?callsign=NOPE123").json()["error"] == "Not on the radar"
+
+
+def test_demo_types_pick_new_models():
+    from backend import airlines
+    assert airlines.lookup("IGO2147", "A21N")["model"] == "a321.glb"
+    assert airlines.lookup("AIC804", "B77W")["model"] == "b777.glb"
+    assert airlines.lookup("IGO6193", "AT76")["model"] == "atr.glb"
+    assert airlines.lookup("VTABC")["model"] == "bizjet.glb"
+    import pathlib
+    models = pathlib.Path(main.STATIC_DIR) / "models"
+    for _, (model, _) in airlines.TYPES.items():
+        assert (models / model).exists(), model

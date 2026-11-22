@@ -101,6 +101,24 @@ FLIGHTS = [
 ]
 
 
+# Demo-only aircraft types and routes (ICAO airports), so the card shows a real 3D model
+# and an origin / destination without any network access.
+DEMO_INFO = {
+    "IGO512": ("A20N", "VECC", "VOBL"), "UAE568": ("A388", "OMDB", "VOBL"),
+    "AKJ1104": ("B38M", "VOHS", "VOBL"), "AIC502": ("B788", "VIDP", "VOBL"),
+    "IGO2147": ("A21N", "VOCI", "VOBL"), "SIA510": ("A359", "WSSS", "VOBL"),
+    "DLH755": ("A359", "VOBL", "EDDF"), "IGO6193": ("AT76", "VOBL", "VOMM"),
+    "AKJ1301": ("B38M", "VOBL", "VABB"), "AIC804": ("B77W", "VOBL", "VIDP"),
+    "IGO2031": ("A20N", "VIDP", "VOTV"), "AXB1328": ("B38M", "VOMM", "VOGA"),
+}
+
+
+def route(callsign: str) -> dict | None:
+    from .routes import demo_airport
+    info = DEMO_INFO.get(callsign)
+    return {"origin": demo_airport(info[1]), "destination": demo_airport(info[2])} if info else None
+
+
 def _chaikin(pts, iterations=4):
     for _ in range(iterations):
         out = [pts[0]]
@@ -162,6 +180,7 @@ def snapshot(now: float | None = None) -> list[dict]:
         if tau >= dur:
             continue  # between cycles
         ac = Aircraft(icao24=f["icao24"], callsign=f["callsign"], origin_country="Simulated")
+        ac.typecode = DEMO_INFO.get(f["callsign"], (None,))[0]
         ac.category = "overflight"
         # replay a few earlier samples so attitude smoothing + sticky category behave like live data
         samples = [tau - k * TRAIL_STEP_S for k in range(TRAIL_POINTS - 1, -1, -1) if tau - k * TRAIL_STEP_S >= 0]

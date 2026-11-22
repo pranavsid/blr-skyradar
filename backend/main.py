@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import adsblol, demo
+from . import adsblol, demo, routes
 from .geo import ARP, BBOX, FIELD_ELEV_M, RUNWAYS
 from .tracker import Tracker, runway_flow
 
@@ -370,6 +370,29 @@ async def _kick():
             return  # polled moment ago (possibly failed); do not hammer OpenSky per visitor
         async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.1"}) as client:
             await feed.poll_once(client)
+
+
+@app.get("/api/route")
+async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Literal["live", "demo"] = Query("live")):
+    """Origin / destination for one callsign that is currently on the radar."""
+    cs = callsign.strip().upper()
+    if not routes.CALLSIGN_RE.match(cs):
+        return JSONResponse({"detail": "Invalid callsign"}, status_code=400)
+    live = mode == "live" and feed.available
+    planes = feed.tracker.snapshot() if live else demo.snapshot()
+    ac = next((a for a in planes if (a.get("callsign") or "").strip().upper() == cs), None)
+    out = {"callsign": cs, "found": False, "origin": None, "destination": None, "plausible": None,
+           "source": "adsbdb" if live else "demo", "error": None}
+    if ac is None:
+        out["error"] = "Not on the radar"
+        return out
+    if live:
+        r, out["error"] = await routes.cache.lookup(cs)
+    else:
+        r = demo.route(cs)
+    if r:
+        out.update(found=True, **r, plausible=routes.plausible(r, ac.get("category")))
+    return out
 
 
 @app.get("/healthz")
