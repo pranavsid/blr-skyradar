@@ -1,0 +1,272 @@
+"""BLR / VOBL 3D Flight Radar backend.
+
+* Polls OpenSky every 15 s in a background task (OAuth2 client credentials if configured,
+  anonymous otherwise), honours HTTP 429 + X-Rate-Limit-Retry-After-Seconds.
+* Keeps a rolling 40-point 3D trail per aircraft and derives AGL, pitch, bank and category.
+* Falls back to a deterministic demo simulation when live data is unavailable.
+* Serves the static frontend, so the whole app is a single Render Web Service.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from fastapi import FastAPI, Query
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import demo
+from .geo import ARP, BBOX, FIELD_ELEV_M, RUNWAYS
+from .tracker import Tracker, runway_flow
+
+log = logging.getLogger("blr-radar")
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+
+OPENSKY_URL = "https://opensky-network.org/api/states/all"
+TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
+POLL_INTERVAL_S = float(os.getenv("POLL_INTERVAL_S", "15"))
+# Stop spending OpenSky credits when nobody has the page open (0 = always poll)
+IDLE_PAUSE_S = float(os.getenv("IDLE_PAUSE_S", "300"))
+STALE_AFTER_S = 75  # live data older than this counts as unavailable
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+class TokenManager:
+    """OAuth2 client-credentials token, refreshed shortly before its ~30 min expiry."""
+
+    def __init__(self, client_id: str | None, client_secret: str | None):
+        self.client_id, self.client_secret = client_id, client_secret
+        self.token: str | None = None
+        self.expires_at = 0.0
+        self.failed_until = 0.0
+        self._lock = asyncio.Lock()
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.client_id and self.client_secret)
+
+    def invalidate(self):
+        self.token, self.expires_at = None, 0.0
+
+    async def get(self, client: httpx.AsyncClient) -> str | None:
+        if not self.configured or time.time() < self.failed_until:
+            return None
+        async with self._lock:
+            if self.token and time.time() < self.expires_at - 60:
+                return self.token
+            try:
+                r = await client.post(TOKEN_URL, data={
+                    "grant_type": "client_credentials",
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                }, timeout=15)
+                r.raise_for_status()
+                body = r.json()
+                self.token = body["access_token"]
+                self.expires_at = time.time() + float(body.get("expires_in", 1800))
+                log.info("OpenSky OAuth token refreshed (expires in %ss)", body.get("expires_in", 1800))
+                return self.token
+            except Exception as exc:  # fall back to anonymous for 5 minutes
+                log.warning("OpenSky token request failed, using anonymous access: %s", exc)
+                self.invalidate()
+                self.failed_until = time.time() + 300
+                return None
+
+
+class LiveFeed:
+    def __init__(self):
+        self.tracker = Tracker()
+        self.tokens = TokenManager(os.getenv("OPENSKY_CLIENT_ID"), os.getenv("OPENSKY_CLIENT_SECRET"))
+        self.last_success = 0.0
+        self.last_attempt = 0.0
+        self.last_error: str | None = None
+        self.backoff_until = 0.0
+        self.rate_limit_remaining: str | None = None
+        self.auth_mode = "anonymous"
+        self.last_client_seen = time.time()
+        self.opensky_time: float | None = None
+
+    @property
+    def available(self) -> bool:
+        return time.time() - self.last_success < STALE_AFTER_S and time.time() >= self.backoff_until
+
+    def status(self) -> dict:
+        now = time.time()
+        return {
+            "auth": self.auth_mode,
+            "oauth_configured": self.tokens.configured,
+            "last_success_age_s": None if not self.last_success else round(now - self.last_success, 1),
+            "last_error": self.last_error,
+            "backoff_s": max(0, round(self.backoff_until - now)),
+            "rate_limit_remaining": self.rate_limit_remaining,
+            "poll_interval_s": POLL_INTERVAL_S,
+            "paused_idle": self.idle,
+        }
+
+    @property
+    def idle(self) -> bool:
+        return IDLE_PAUSE_S > 0 and time.time() - self.last_client_seen > IDLE_PAUSE_S
+
+    async def poll_once(self, client: httpx.AsyncClient):
+        self.last_attempt = time.time()
+        token = await self.tokens.get(client)
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self.auth_mode = "oauth2" if token else "anonymous"
+        try:
+            r = await client.get(OPENSKY_URL, params=BBOX, headers=headers, timeout=20)
+        except httpx.HTTPError as exc:
+            self.last_error = f"OpenSky unreachable: {type(exc).__name__}"
+            log.warning(self.last_error)
+            return
+        self.rate_limit_remaining = r.headers.get("X-Rate-Limit-Remaining", self.rate_limit_remaining)
+        if r.status_code == 429:
+            retry = r.headers.get("X-Rate-Limit-Retry-After-Seconds") or r.headers.get("Retry-After") or "60"
+            try:
+                wait = float(retry)
+            except ValueError:
+                wait = 60.0
+            self.backoff_until = time.time() + max(wait, POLL_INTERVAL_S)
+            self.last_error = f"Rate limited by OpenSky (429), retrying in {int(wait)} s"
+            log.warning(self.last_error)
+            return
+        if r.status_code in (401, 403) and token:
+            self.tokens.invalidate()
+            self.last_error = f"OpenSky rejected token ({r.status_code}); will refresh"
+            log.warning(self.last_error)
+            return
+        if r.status_code != 200:
+            self.last_error = f"OpenSky HTTP {r.status_code}"
+            log.warning(self.last_error)
+            return
+        try:
+            body = r.json()
+        except ValueError:
+            self.last_error = "OpenSky returned invalid JSON"
+            return
+        self.opensky_time = body.get("time")
+        self.tracker.ingest(body.get("states") or [], time.time())
+        self.last_success = time.time()
+        self.last_error = None
+        log.info("OpenSky: %d aircraft in BLR box (%s, credits left %s)",
+                 len(self.tracker.aircraft), self.auth_mode, self.rate_limit_remaining)
+
+    async def run(self):
+        async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.0"}) as client:
+            while True:
+                started = time.time()
+                if time.time() < self.backoff_until:
+                    pass  # waiting out a 429
+                elif self.idle:
+                    pass  # nobody watching; save API credits
+                else:
+                    try:
+                        await self.poll_once(client)
+                    except Exception as exc:  # never let the poller die
+                        self.last_error = f"Poller error: {exc}"
+                        log.exception("poll failed")
+                await asyncio.sleep(max(1.0, POLL_INTERVAL_S - (time.time() - started)))
+
+
+feed = LiveFeed()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if os.getenv("DISABLE_POLLER") != "1":
+        task = asyncio.create_task(feed.run())
+    else:
+        task = None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="BLR 3D Flight Radar", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+class TrafficResponse(BaseModel):
+    source: Literal["opensky", "demo"]
+    requested_mode: Literal["live", "demo"]
+    fallback_reason: str | None = None
+    server_time: float
+    poll_interval_s: float
+    count: int
+    flow: dict
+    airport: dict
+    live_status: dict
+    aircraft: list[dict]
+
+
+AIRPORT = {
+    "icao": "VOBL", "iata": "BLR", "name": "Kempegowda International Airport, Bengaluru",
+    "arp": list(ARP), "field_elev_m": FIELD_ELEV_M, "field_elev_ft": 3002,
+    "runways": {k: {"west": list(v["west"]), "east": list(v["east"]), "ends": list(v["ends"])} for k, v in RUNWAYS.items()},
+    "bbox": BBOX,
+}
+
+
+@app.get("/api/traffic", response_model=TrafficResponse)
+async def traffic(mode: Literal["live", "demo"] = Query("live")):
+    was_idle = feed.idle
+    feed.last_client_seen = time.time()
+    if was_idle and mode == "live":
+        # wake the poller immediately instead of waiting for the next tick
+        asyncio.create_task(_kick())
+    if mode == "live" and not feed.last_success and time.time() >= feed.backoff_until:
+        # first visitor after a cold start: wait briefly for OpenSky instead of flashing demo data
+        try:
+            await asyncio.wait_for(_kick(), timeout=8)
+        except asyncio.TimeoutError:
+            pass
+    reason = None
+    if mode == "demo":
+        aircraft, source = demo.snapshot(), "demo"
+    elif feed.available:
+        aircraft, source = feed.tracker.snapshot(), "opensky"
+    else:
+        aircraft, source = demo.snapshot(), "demo"
+        if time.time() < feed.backoff_until:
+            reason = feed.last_error or "Rate limited by OpenSky"
+        elif feed.last_error:
+            reason = feed.last_error
+        elif not feed.last_success:
+            reason = "Waiting for first OpenSky response"
+        else:
+            reason = "OpenSky data is stale"
+    return TrafficResponse(
+        source=source, requested_mode=mode, fallback_reason=reason, server_time=time.time(),
+        poll_interval_s=POLL_INTERVAL_S, count=len(aircraft), flow=runway_flow(aircraft),
+        airport=AIRPORT, live_status=feed.status(), aircraft=aircraft,
+    )
+
+
+_kick_lock = asyncio.Lock()
+
+
+async def _kick():
+    if time.time() < feed.backoff_until:
+        return
+    if _kick_lock.locked():  # a poll is already in flight; wait for it
+        async with _kick_lock:
+            return
+    async with _kick_lock:
+        async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.0"}) as client:
+            await feed.poll_once(client)
+
+
+@app.get("/healthz")
+async def healthz():
+    return JSONResponse({"ok": True, "live_available": feed.available, **feed.status()})
+
+
+# Static frontend last, so /api/* and /healthz win.
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

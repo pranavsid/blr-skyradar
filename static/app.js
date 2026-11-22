@@ -1,0 +1,543 @@
+/* BLR / VOBL 3D Flight Radar: MapLibre GL + deck.gl
+ *
+ * Altitude reference: the basemap is a flat plane, so it is treated as field elevation
+ * (915 m MSL, which matches the Bengaluru plateau within ~50 m). Every 3D position is drawn at
+ * z = MSL altitude - 915 m. Without this, aircraft on the runway would float 915 m above it.
+ * Telemetry and trail colours still use true MSL altitude.
+ */
+(() => {
+  'use strict';
+
+  const {MapboxOverlay, ScenegraphLayer, PathLayer, GeoJsonLayer, TextLayer, LineLayer,
+         ScatterplotLayer, PathStyleExtension, LightingEffect, AmbientLight, DirectionalLight} = deck;
+
+  // ------------------------------------------------------------------ constants
+  const VOBL = {lon: 77.706, lat: 13.198};
+  const FIELD_ELEV_M = 915;
+  const POLL_MS = 15000;
+  const INITIAL_VIEW = {center: [VOBL.lon, VOBL.lat], zoom: 11.5, pitch: 52, bearing: -15};
+  const RUNWAYS = [
+    {name: '09L/27R', w: [77.6861, 13.2072], e: [77.7230, 13.2068], ends: ['09L', '27R']},
+    {name: '09R/27L', w: [77.6900, 13.1897], e: [77.7269, 13.1894], ends: ['09R', '27L']},
+  ];
+  const RUNWAY_WIDTH_M = 45;
+  const ILS_LEN_M = 15000;
+  const MODELS = ['a320', 'b737', 'b787', 'a350', 'a380'];
+  const BAND = {
+    low: [16, 185, 129],   // < 1,500 m MSL
+    mid: [245, 158, 11],   // 1,500 - 4,500 m
+    high: [6, 182, 212],   // > 4,500 m
+  };
+  const CAT_LABEL = {arrival: 'Arrival', departure: 'Departure', overflight: 'Overflight'};
+
+  // ------------------------------------------------------------------ state
+  const params = new URLSearchParams(location.search);
+  const state = {
+    mode: params.get('mode') === 'demo' ? 'demo' : 'live',
+    filter: 'all',
+    planes: new Map(),      // icao24 -> plane record
+    selected: null,
+    follow: true,
+    labels: true,
+    clockOffset: 0,         // server_time - client_time (s)
+    lastFetch: 0,
+    lastResponse: null,
+    modelOverride: {},      // model -> 'fallback' if a .glb failed to load
+    pendingFly: false,
+    hover: null,
+  };
+
+  // ------------------------------------------------------------------ geo helpers
+  const R = 6371008.8;
+  const D2R = Math.PI / 180;
+  const mPerDegLat = R * D2R;
+  const mPerDegLon = (lat) => R * D2R * Math.cos(lat * D2R);
+  const now = () => Date.now() / 1000 + state.clockOffset;
+
+  function offsetLL(lon, lat, eastM, northM) {
+    return [lon + eastM / mPerDegLon(lat), lat + northM / mPerDegLat];
+  }
+  function distM(lon1, lat1, lon2, lat2) {
+    const e = (lon2 - lon1) * mPerDegLon((lat1 + lat2) / 2);
+    const n = (lat2 - lat1) * mPerDegLat;
+    return Math.hypot(e, n);
+  }
+  function angDiff(a, b) { return ((b - a + 540) % 360) - 180; }
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function tint(hex, amount = 0.42) {
+    const c = hexToRgb(hex);
+    return c.map((v) => Math.round(255 * (1 - amount) + v * amount));
+  }
+  function bandColor(altMsl) {
+    return altMsl < 1500 ? BAND.low : altMsl < 4500 ? BAND.mid : BAND.high;
+  }
+  const z = (altMsl) => Math.max(0, altMsl - FIELD_ELEV_M);
+
+  // ------------------------------------------------------------------ static airport geometry
+  function runwayGeometry() {
+    const features = [];
+    const ils = [];
+    const labels = [];
+    for (const r of RUNWAYS) {
+      const [w, e] = [r.w, r.e];
+      const lat0 = (w[1] + e[1]) / 2;
+      const de = (e[0] - w[0]) * mPerDegLon(lat0);
+      const dn = (e[1] - w[1]) * mPerDegLat;
+      const len = Math.hypot(de, dn);
+      const ux = de / len, uy = dn / len;           // west -> east unit
+      const px = -uy * RUNWAY_WIDTH_M / 2, py = ux * RUNWAY_WIDTH_M / 2; // half-width normal
+      const poly = [
+        offsetLL(w[0], w[1], px, py), offsetLL(e[0], e[1], px, py),
+        offsetLL(e[0], e[1], -px, -py), offsetLL(w[0], w[1], -px, -py),
+      ];
+      poly.push(poly[0]);
+      features.push({type: 'Feature', properties: {kind: 'runway', name: r.name},
+        geometry: {type: 'Polygon', coordinates: [poly]}});
+      features.push({type: 'Feature', properties: {kind: 'centerline'},
+        geometry: {type: 'LineString', coordinates: [w, e]}});
+      // threshold bars
+      for (const t of [w, e]) {
+        features.push({type: 'Feature', properties: {kind: 'threshold'},
+          geometry: {type: 'LineString', coordinates: [offsetLL(t[0], t[1], px, py), offsetLL(t[0], t[1], -px, -py)]}});
+      }
+      // extended ILS centrelines: 09x approach comes from the west, 27x from the east
+      ils.push({end: r.ends[0], path: [offsetLL(w[0], w[1], -ux * ILS_LEN_M, -uy * ILS_LEN_M), w]});
+      ils.push({end: r.ends[1], path: [offsetLL(e[0], e[1], ux * ILS_LEN_M, uy * ILS_LEN_M), e]});
+      labels.push({text: r.ends[0], pos: offsetLL(w[0], w[1], -ux * 350, -uy * 350)});
+      labels.push({text: r.ends[1], pos: offsetLL(e[0], e[1], ux * 350, uy * 350)});
+    }
+    // range rings every 10 km
+    const rings = [10, 20, 30, 40].map((km) => {
+      const path = [];
+      for (let a = 0; a <= 360; a += 4) {
+        path.push(offsetLL(VOBL.lon, VOBL.lat, Math.sin(a * D2R) * km * 1000, Math.cos(a * D2R) * km * 1000));
+      }
+      return {km, path};
+    });
+    rings.forEach((r) => labels.push({text: `${r.km} km`, pos: offsetLL(VOBL.lon, VOBL.lat, 0, -r.km * 1000), ring: true}));
+    return {geojson: {type: 'FeatureCollection', features}, ils, labels, rings};
+  }
+  const AIRPORT = runwayGeometry();
+
+  // ------------------------------------------------------------------ dead reckoning
+  /** Advance a server state to time t along its track, using its turn rate for curves. */
+  function predict(p, t) {
+    const dt = Math.min(Math.max(t - p.t0, 0), 45);
+    const v = p.velocity || 0;
+    const w = (p.turn_rate || 0) * D2R;
+    const turnT = Math.min(dt, 20); // do not keep turning forever on stale data
+    const h0 = p.track * D2R;
+    let e, n, h;
+    if (Math.abs(w) < 1e-4) {
+      e = v * Math.sin(h0) * dt; n = v * Math.cos(h0) * dt; h = h0;
+    } else {
+      const h1 = h0 + w * turnT;
+      e = (v / w) * (Math.cos(h0) - Math.cos(h1));
+      n = (v / w) * (Math.sin(h1) - Math.sin(h0));
+      const rest = dt - turnT;
+      e += v * Math.sin(h1) * rest; n += v * Math.cos(h1) * rest; h = h1;
+    }
+    const [lon, lat] = offsetLL(p.lon, p.lat, e, n);
+    let alt = p.alt_m + (p.on_ground ? 0 : (p.vertical_rate || 0) * dt);
+    alt = Math.max(alt, FIELD_ELEV_M);
+    return {lon, lat, alt, track: ((h / D2R) % 360 + 360) % 360};
+  }
+
+  /** Display position = prediction + a correction offset that decays after each new poll. */
+  function displayState(p, t) {
+    const pr = predict(p, t);
+    const k = p.corr ? Math.exp(-(performance.now() - p.corr.at) / 700) : 0;
+    if (k > 0.001) {
+      pr.lon += p.corr.lon * k; pr.lat += p.corr.lat * k; pr.alt += p.corr.alt * k;
+      pr.track = (pr.track + p.corr.track * k + 360) % 360;
+      pr.pitch = p.pitch + p.corr.pitch * k;
+      pr.roll = p.roll + p.corr.roll * k;
+    } else {
+      pr.pitch = p.pitch; pr.roll = p.roll;
+    }
+    return pr;
+  }
+
+  // ------------------------------------------------------------------ data ingest
+  function ingest(resp) {
+    const t = now();
+    const seen = new Set();
+    for (const a of resp.aircraft) {
+      seen.add(a.icao24);
+      const old = state.planes.get(a.icao24);
+      const p = {...a, t0: a.time_position || resp.server_time};
+      if (old && old.disp) {
+        const np = predict(p, t);
+        const jump = distM(old.disp.lon, old.disp.lat, np.lon, np.lat);
+        if (jump < 3000) {
+          p.corr = {
+            at: performance.now(),
+            lon: old.disp.lon - np.lon, lat: old.disp.lat - np.lat, alt: old.disp.alt - np.alt,
+            track: angDiff(np.track, old.disp.track),
+            pitch: old.disp.pitch - a.pitch, roll: old.disp.roll - a.roll,
+          };
+        }
+      }
+      p.disp = old ? old.disp : null;
+      state.planes.set(a.icao24, p);
+    }
+    for (const k of [...state.planes.keys()]) if (!seen.has(k)) state.planes.delete(k);
+    if (state.selected && !state.planes.has(state.selected)) deselect();
+  }
+
+  async function poll() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const r = await fetch(`/api/traffic?mode=${state.mode}`, {signal: ctrl.signal, cache: 'no-store'});
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const resp = await r.json();
+      state.clockOffset = resp.server_time - Date.now() / 1000;
+      state.lastFetch = Date.now();
+      state.lastResponse = resp;
+      ingest(resp);
+      updateHud(resp);
+    } catch (err) {
+      setSource('err', `Backend unreachable (${err.message}). Retrying…`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  let pollTimer = null;
+  function schedulePolling() {
+    clearInterval(pollTimer);
+    poll();
+    pollTimer = setInterval(poll, POLL_MS);
+  }
+
+  // ------------------------------------------------------------------ HUD
+  const $ = (id) => document.getElementById(id);
+  function setSource(kind, text) {
+    $('sourceDot').className = `dot ${kind}`;
+    $('sourceText').textContent = text;
+  }
+  function visible(p) { return state.filter === 'all' || p.category === state.filter; }
+
+  function updateHud(resp) {
+    const counts = {all: 0, arrival: 0, departure: 0, overflight: 0};
+    for (const a of resp.aircraft) { counts.all++; counts[a.category] = (counts[a.category] || 0) + 1; }
+    document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = counts[el.dataset.count] || 0; });
+    $('count').textContent = resp.count;
+    const f = resp.flow || {};
+    $('flow').textContent = f.direction ? f.label : 'No runway-aligned traffic yet';
+    $('modeToggle').checked = state.mode === 'demo';
+    $('modeLabelLive').classList.toggle('on', state.mode === 'live');
+    $('modeLabelDemo').classList.toggle('on', state.mode === 'demo');
+    const ls = resp.live_status || {};
+    if (resp.source === 'opensky') {
+      const credits = ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} API credits left` : '';
+      setSource('live', `Live OpenSky ADS-B (${ls.auth === 'oauth2' ? 'OAuth2' : 'anonymous'}) · updated ${new Date().toLocaleTimeString()}${credits}`);
+    } else {
+      setSource('demo', `Demo simulation · 09L/09R east flow · updated ${new Date().toLocaleTimeString()}`);
+    }
+    const banner = $('fallbackBanner');
+    if (resp.requested_mode === 'live' && resp.source === 'demo') {
+      banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until OpenSky responds.`;
+      banner.classList.remove('hidden');
+    } else if (resp.source === 'opensky' && resp.count === 0) {
+      banner.textContent = 'OpenSky reports no aircraft in the BLR box right now. Switch to Demo to see simulated traffic.';
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+    state.activeEnds = new Set((f.runways || []));
+  }
+
+  function fmt(n, digits = 0) { return n == null || Number.isNaN(n) ? '–' : n.toLocaleString('en-IN', {maximumFractionDigits: digits}); }
+
+  function updateCard() {
+    const p = state.selected && state.planes.get(state.selected);
+    if (!p || !p.disp) return;
+    const d = p.disp;
+    const msl = d.alt;
+    const agl = Math.max(0, msl - FIELD_ELEV_M);
+    $('cCallsign').textContent = p.callsign;
+    $('cAirline').textContent = p.airline + (p.airline_code ? ` · ${p.airline_code}` : '');
+    $('cLivery').style.background = p.color;
+    $('cModel').textContent = `${p.model_label} · 3D model: ${p.model.replace('.glb', '').toUpperCase()}`;
+    $('cAgl').textContent = `${fmt(agl * 3.28084)} ft`;
+    $('cMsl').textContent = `${fmt(msl * 3.28084)} ft · ${fmt(msl)} m`;
+    $('cSpd').textContent = `${fmt(p.speed_kt)} kt`;
+    const vs = p.vertical_rate_fpm;
+    $('cVs').textContent = `${vs > 0 ? '+' : ''}${fmt(vs)} ft/min`;
+    $('cTrk').textContent = `${fmt(d.track)}°`;
+    $('cAtt').textContent = `${fmt(d.pitch, 1)}° / ${fmt(d.roll, 1)}°`;
+    $('cDist').textContent = `${fmt(distM(d.lon, d.lat, VOBL.lon, VOBL.lat) / 1852, 1)} NM`;
+    $('cCat').textContent = p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
+    $('cMeta').textContent = `ICAO ${p.icao24.toUpperCase()}${p.squawk ? ' · SQ ' + p.squawk : ''}`;
+  }
+
+  function select(icao) {
+    state.selected = icao;
+    setFollow(true);
+    $('card').classList.remove('hidden');
+    const p = state.planes.get(icao);
+    if (p && p.disp) {
+      state.pendingFly = true;
+      const zoom = Math.min(Math.max(map.getZoom(), 12.6), maxFollowZoom(p.disp));
+      map.flyTo({center: cameraTarget(p.disp), zoom, duration: 1200, essential: true});
+      map.once('moveend', () => { state.pendingFly = false; });
+    }
+    updateCard();
+  }
+  function deselect() {
+    state.selected = null;
+    $('card').classList.add('hidden');
+  }
+  function setFollow(on) {
+    state.follow = on;
+    $('followToggle').checked = on;
+  }
+
+  // ------------------------------------------------------------------ map
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    ...INITIAL_VIEW,
+    maxPitch: 80,
+    antialias: true,
+    attributionControl: false,
+  });
+  map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({
+    compact: true,
+    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a> · Aircraft models: <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">amvlab</a> (CC BY 4.0)',
+  }));
+
+  const lighting = new LightingEffect({
+    ambient: new AmbientLight({color: [255, 255, 255], intensity: 3.0}),
+    sun: new DirectionalLight({color: [255, 246, 235], intensity: 3.2, direction: [-0.4, -0.6, -1]}),
+    fill: new DirectionalLight({color: [200, 215, 255], intensity: 1.6, direction: [0.6, 0.5, -0.4]}),
+  });
+
+  const overlay = new MapboxOverlay({
+    interleaved: false,
+    effects: [lighting],
+    layers: [],
+    getCursor: ({isHovering}) => (isHovering ? 'pointer' : 'grab'),
+  });
+  map.addControl(overlay);
+
+  // user dragging the map releases the camera lock
+  map.on('dragstart', () => { if (state.selected && state.follow) setFollow(false); });
+
+  // ------------------------------------------------------------------ layer building
+  /** Grow miniatures when zoomed out (about 64 px for a 40 m jet), true scale when close. */
+  function sizeScale() {
+    const zoom = map.getZoom();
+    const mpp = (40075016.686 * Math.cos(map.getCenter().lat * D2R)) / (512 * 2 ** zoom);
+    return Math.min(90, Math.max(1, (64 * mpp) / 40));
+  }
+
+  /** Highest zoom at which the camera is still ~3x the plane's height above the map. */
+  function maxFollowZoom(d) {
+    const ctc = (map.transform && map.transform.cameraToCenterDistance) || 1.5 * map.getCanvas().clientHeight;
+    const need = 3 * z(d.alt) + 250;
+    const zz = Math.log2((ctc * Math.cos(map.getPitch() * D2R) * 40075016.686 * Math.cos(d.lat * D2R)) / (512 * need));
+    return Math.min(18, zz);
+  }
+
+  /** Ground point that puts an airborne plane at the screen centre under the current pitch. */
+  function cameraTarget(d) {
+    const h = z(d.alt) * Math.tan(map.getPitch() * D2R);
+    const b = map.getBearing() * D2R;
+    return offsetLL(d.lon, d.lat, Math.sin(b) * h, Math.cos(b) * h);
+  }
+
+  function buildLayers(planes, scale) {
+    const sel = state.selected;
+    const active = state.activeEnds || new Set();
+    const layers = [];
+
+    layers.push(new PathLayer({
+      id: 'rings', data: AIRPORT.rings, getPath: (d) => d.path,
+      getColor: [148, 163, 184, 45], widthUnits: 'pixels', getWidth: 1,
+    }));
+    layers.push(new PathLayer({
+      id: 'ils', data: AIRPORT.ils, getPath: (d) => d.path,
+      getColor: (d) => (active.has(d.end) ? [125, 211, 252, 220] : [148, 163, 184, 90]),
+      widthUnits: 'pixels', getWidth: (d) => (active.has(d.end) ? 2 : 1.2),
+      getDashArray: [6, 5], dashJustified: true, extensions: [new PathStyleExtension({dash: true})],
+      updateTriggers: {getColor: [...active].join(), getWidth: [...active].join()},
+    }));
+    layers.push(new GeoJsonLayer({
+      id: 'runways', data: AIRPORT.geojson, stroked: true, filled: true,
+      getFillColor: [82, 82, 91, 255], getLineColor: (f) => (f.properties.kind === 'runway' ? [212, 212, 216, 230] : [250, 250, 250, 240]),
+      lineWidthUnits: 'pixels', getLineWidth: (f) => (f.properties.kind === 'threshold' ? 3 : f.properties.kind === 'runway' ? 1.5 : 1),
+      lineWidthMinPixels: 1,
+    }));
+    layers.push(new TextLayer({
+      id: 'airport-labels', data: AIRPORT.labels, getPosition: (d) => d.pos, getText: (d) => d.text,
+      getSize: (d) => (d.ring ? 10 : 12), getColor: (d) => (d.ring ? [148, 163, 184, 140] : active.has(d.text) ? [125, 211, 252, 255] : [228, 228, 231, 220]),
+      fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 600, billboard: true,
+      updateTriggers: {getColor: [...active].join()},
+    }));
+
+    // 3D trails, coloured per vertex by MSL altitude band
+    layers.push(new PathLayer({
+      id: 'trails', data: planes.filter((p) => p.trail.length > 0),
+      getPath: (p) => [...p.trail.map((q) => [q[0], q[1], z(q[2])]), [p.disp.lon, p.disp.lat, z(p.disp.alt)]],
+      getColor: (p) => {
+        const a = !sel ? 200 : p.icao24 === sel ? 255 : 70;
+        return [...p.trail.map((q) => [...bandColor(q[2]), a]), [...bandColor(p.disp.alt), a]];
+      },
+      getWidth: (p) => (p.icao24 === sel ? 5 : 2.5),
+      widthUnits: 'pixels', billboard: true, jointRounded: true, capRounded: true,
+      updateTriggers: {getPath: state.frame, getColor: [state.frame, sel], getWidth: sel},
+    }));
+
+    // altitude drop line + ground shadow for the selected plane
+    const s = sel && planes.find((p) => p.icao24 === sel);
+    if (s) {
+      layers.push(new LineLayer({
+        id: 'drop', data: [s], getSourcePosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
+        getTargetPosition: (p) => [p.disp.lon, p.disp.lat, 0], getColor: [226, 232, 240, 120], getWidth: 1,
+        updateTriggers: {getSourcePosition: state.frame, getTargetPosition: state.frame},
+      }));
+      layers.push(new ScatterplotLayer({
+        id: 'shadow', data: [s], getPosition: (p) => [p.disp.lon, p.disp.lat, 0], radiusUnits: 'pixels',
+        getRadius: 5, getFillColor: [226, 232, 240, 90], updateTriggers: {getPosition: state.frame},
+      }));
+    }
+
+    // one ScenegraphLayer per .glb
+    const byModel = {};
+    for (const p of planes) {
+      const m = (p.model || 'a320.glb').replace('.glb', '');
+      const key = state.modelOverride[m] || (MODELS.includes(m) ? m : 'a320');
+      (byModel[key] = byModel[key] || []).push(p);
+    }
+    for (const key of [...MODELS, 'fallback']) {
+      const data = byModel[key] || [];
+      layers.push(new ScenegraphLayer({
+        id: `aircraft-${key}`,
+        data,
+        scenegraph: `/models/${key}.glb`,
+        visible: data.length > 0,
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [255, 255, 255, 90],
+        sizeScale: scale,
+        _lighting: 'pbr',
+        _animations: key === 'fallback' ? {'*': {speed: 1}} : undefined,
+        getPosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
+        // Models are normalised with the nose on +Y and the fin on +Z (tools/prepare_models.py).
+        // deck.gl builds R = Rz(slot1) * Ry(slot0) * Rx(slot2): with a north-facing nose, Rx is the
+        // pitch axis and Ry the roll axis, so true [pitch, -track, roll] maps to [roll, -track, pitch].
+        getOrientation: (p) => [p.disp.roll, -p.disp.track, p.disp.pitch],
+        getColor: (p) => [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255],
+        onError: (err) => {
+          if (key !== 'fallback' && !state.modelOverride[key]) {
+            console.warn(`Model ${key}.glb failed, using fallback`, err);
+            state.modelOverride[key] = 'fallback';
+          }
+        },
+        onDataLoad: () => $('loading').classList.add('hidden'),
+        onHover: (info) => showTooltip(info),
+        onClick: (info) => info.object && select(info.object.icao24),
+        updateTriggers: {getPosition: state.frame, getOrientation: state.frame, getColor: sel},
+      }));
+    }
+
+    if (state.labels) {
+      layers.push(new TextLayer({
+        id: 'callsigns', data: planes,
+        getPosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
+        getText: (p) => p.callsign, getSize: (p) => (p.icao24 === sel ? 13 : 11),
+        getColor: (p) => (p.icao24 === sel ? [255, 255, 255, 255] : [226, 232, 240, 200]),
+        getPixelOffset: [0, -26], fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 600,
+        outlineWidth: 3, outlineColor: [5, 7, 12, 220], fontSettings: {sdf: true},
+        updateTriggers: {getPosition: state.frame, getSize: sel, getColor: sel},
+      }));
+    }
+    return layers;
+  }
+
+  function showTooltip(info) {
+    const tip = $('tooltip');
+    if (!info.object) { tip.classList.add('hidden'); return; }
+    const p = info.object;
+    tip.innerHTML = `<b>${p.callsign}</b> · ${p.airline}<br>${fmt(Math.max(0, p.disp.alt - FIELD_ELEV_M) * 3.28084)} ft AGL · ${fmt(p.speed_kt)} kt`;
+    tip.style.left = `${info.x}px`;
+    tip.style.top = `${info.y}px`;
+    tip.classList.remove('hidden');
+  }
+
+  // ------------------------------------------------------------------ 60 FPS loop
+  state.frame = 0;
+  let lastCard = 0;
+  function frame(ts) {
+    state.frame++;
+    const t = now();
+    const planes = [];
+    for (const p of state.planes.values()) {
+      p.disp = displayState(p, t);
+      if (visible(p) || p.icao24 === state.selected) planes.push(p);
+    }
+    overlay.setProps({layers: buildLayers(planes, sizeScale())});
+
+    const s = state.selected && state.planes.get(state.selected);
+    if (s && s.disp && state.follow && !state.pendingFly && !map.isZooming() && !map.isRotating()) {
+      // MapLibre's camera sits at a fixed height above the map for a given zoom/pitch. Keep it
+      // well above the followed plane (otherwise a 3,000 m climb-out would be above the camera),
+      // so low aircraft can be followed at true scale and high ones from further out.
+      const zMax = maxFollowZoom(s.disp);
+      if (map.getZoom() > zMax + 0.01) map.jumpTo({zoom: map.getZoom() + (zMax - map.getZoom()) * 0.08});
+      const c = map.getCenter();
+      const [tl, tb] = cameraTarget(s.disp);
+      const k = 0.12; // ease toward the plane so a fresh poll never jerks the camera
+      map.jumpTo({center: [c.lng + (tl - c.lng) * k, c.lat + (tb - c.lat) * k]});
+    }
+    if (ts - lastCard > 200) { updateCard(); lastCard = ts; }
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------ controls
+  $('modeToggle').addEventListener('change', (e) => {
+    state.mode = e.target.checked ? 'demo' : 'live';
+    const u = new URL(location.href);
+    if (state.mode === 'demo') u.searchParams.set('mode', 'demo'); else u.searchParams.delete('mode');
+    history.replaceState(null, '', u);
+    state.planes.clear();
+    deselect();
+    setSource('', state.mode === 'demo' ? 'Starting demo simulation…' : 'Connecting to OpenSky…');
+    schedulePolling();
+  });
+  document.querySelectorAll('.pill').forEach((b) => b.addEventListener('click', () => {
+    state.filter = b.dataset.filter;
+    document.querySelectorAll('.pill').forEach((x) => x.classList.toggle('active', x === b));
+  }));
+  $('cClose').addEventListener('click', deselect);
+  $('followToggle').addEventListener('change', (e) => {
+    setFollow(e.target.checked);
+    const p = state.selected && state.planes.get(state.selected);
+    if (state.follow && p && p.disp) {
+      state.pendingFly = true;
+      map.easeTo({center: cameraTarget(p.disp), duration: 600});
+      map.once('moveend', () => { state.pendingFly = false; });
+    }
+  });
+  $('resetView').addEventListener('click', () => { setFollow(false); deselect(); map.flyTo({...INITIAL_VIEW, duration: 1200}); });
+  $('toggleLabels').addEventListener('click', (e) => {
+    state.labels = !state.labels;
+    e.target.textContent = `Labels: ${state.labels ? 'on' : 'off'}`;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') deselect(); });
+
+  // expose a tiny debug handle (used by the automated smoke test)
+  window.__radar = {state, map, select};
+
+  map.on('load', () => {
+    schedulePolling();
+    requestAnimationFrame(frame);
+  });
+  setTimeout(() => $('loading').classList.add('hidden'), 8000);
+})();

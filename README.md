@@ -1,0 +1,162 @@
+# BLR 3D Flight Radar (VOBL)
+
+Real-time 3D flight radar for **Kempegowda International Airport, Bengaluru (BLR / VOBL)**.
+Live ADS-B data from the [OpenSky Network](https://opensky-network.org), true 3D `.glb` aircraft
+miniatures, altitude-coloured 3D trails, and a built-in traffic simulator for when live data is
+unavailable. One FastAPI service serves both the API and the frontend, so it deploys to Render as
+a single Web Service.
+
+![stack](https://img.shields.io/badge/FastAPI-Python%203.11-0ea5e9) ![stack](https://img.shields.io/badge/MapLibre%20GL-4.7-10b981) ![stack](https://img.shields.io/badge/deck.gl-9.1-f59e0b)
+
+## Features
+
+- **Live OpenSky feed** for the BLR box (`12.75–13.65 N, 77.25–78.15 E`), polled every 15 s in a
+  background task. Optional OAuth2 client credentials with automatic token refresh; falls back to
+  anonymous access. Honours HTTP 429 and `X-Rate-Limit-Retry-After-Seconds`.
+- **Enrichment**: rolling 40-point 3D trail per aircraft, AGL from the 915 m field elevation,
+  pitch (`atan2(vertical_rate, velocity)`, clamped -6° to +15°), bank from the heading change
+  between updates (coordinated-turn formula), and arrival / departure / overflight classification.
+- **Airline lookup** from the callsign prefix: IndiGo, Air India, Akasa, Emirates, Lufthansa (as
+  specified) plus other carriers common at BLR. Unknown prefixes use the A320 model.
+- **Demo mode**: 12 simulated flights in an east-flow (09L/09R) configuration, including an
+  Emirates A380 that is always on final for 09R. Activates automatically when OpenSky is
+  unreachable or rate-limited, or on demand with `?mode=demo`.
+- **3D map**: MapLibre GL with Carto Dark Matter, 52° pitch, both runways with 15 km extended
+  centrelines (the active arrival ends highlight), and 10 km range rings.
+- **3D aircraft**: deck.gl `ScenegraphLayer` with five low-poly airliners, tinted with the airline
+  livery and scaled with zoom (about 64 px at city zoom, true size when you zoom in near the runway).
+- **60 FPS dead reckoning**: between polls, aircraft move along their track at ground speed
+  (following their turn rate), and corrections blend in over about 0.7 s when new data arrives.
+- **3D trails**: deck.gl `PathLayer` with per-vertex colour by MSL altitude:
+  green below 1,500 m, amber 1,500–4,500 m, cyan above 4,500 m.
+- **HUD**: aircraft count, inferred runway flow, Live/Demo switch, filter pills, and a
+  click-to-follow card (callsign, airline, model, ft AGL and MSL, knots, ft/min) with a
+  "Follow plane" camera lock. Dragging the map releases the lock; Esc closes the card.
+
+## Project layout
+
+```
+backend/
+  main.py        FastAPI app: OpenSky poller, OAuth2, 429 backoff, /api/traffic, static hosting
+  tracker.py     per-aircraft state, 40-point trails, AGL / pitch / bank / category, runway flow
+  demo.py        deterministic 12-flight VOBL simulator
+  airlines.py    callsign prefix -> airline, livery colour, model
+  geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
+static/
+  index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
+  models/        a320, b737, b787, a350, a380 .glb (+ fallback.glb), see ATTRIBUTION.md
+tools/prepare_models.py   downloads and normalises the .glb models (already done; output committed)
+tests/test_backend.py     offline tests (OAuth, 429, fallback, trails, demo, API)
+render.yaml, requirements.txt
+```
+
+## Run locally
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.main:app --reload --port 8000
+# open http://localhost:8000        (live, auto-falls back to demo)
+# open http://localhost:8000/?mode=demo
+```
+
+Optional OpenSky credentials:
+
+```bash
+export OPENSKY_CLIENT_ID=your-client-id
+export OPENSKY_CLIENT_SECRET=your-client-secret
+```
+
+Run the tests: `pip install pytest && pytest -q`
+
+## Deploy to Render
+
+1. **Create a GitHub repo** (empty, no README) at https://github.com/new, for example `blr-3d-flight-radar`.
+2. **Push this folder:**
+   ```bash
+   cd blr-radar
+   git init -b main            # skip if already a git repo
+   git add .
+   git commit -m "BLR 3D flight radar"
+   git remote add origin https://github.com/<your-user>/blr-3d-flight-radar.git
+   git push -u origin main
+   ```
+3. **Create the service on Render:** Dashboard → **New** → **Blueprint** → connect the GitHub repo.
+   Render reads `render.yaml` and creates the `blr-3d-flight-radar` Python web service
+   (build `pip install -r requirements.txt`, start `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`,
+   health check `/healthz`).
+4. **Credentials (optional):** Render prompts for `OPENSKY_CLIENT_ID` and `OPENSKY_CLIENT_SECRET`
+   (marked `sync: false`). Leave them blank for anonymous access, or create an API client in your
+   OpenSky account page and paste them in. You can change them later under the service's
+   **Environment** tab.
+5. Click **Apply**. The first build takes 1–2 minutes; the app is then live at
+   `https://blr-3d-flight-radar.onrender.com` (or similar). Every push to `main` redeploys.
+
+Prefer not to use a Blueprint? **New → Web Service**, pick the repo, Runtime *Python 3*, and paste
+the build and start commands above.
+
+## OpenSky limits (read this before going live)
+
+- OpenSky charges API credits per request; this bounding box (0.81 sq deg) costs the minimum per
+  call. Anonymous users get a small daily allowance (about 400 credits), registered API clients
+  get more (about 4,000). Check the current numbers in the
+  [OpenSky REST API docs](https://openskynetwork.github.io/opensky-api/rest.html).
+- One request every 15 s is 5,760 requests per day, which is more than either allowance. To
+  stretch credits, the backend **stops polling after `IDLE_PAUSE_S` (default 300 s) without any
+  browser polling `/api/traffic`** and resumes on the next page view. Set `IDLE_PAUSE_S=0` to poll
+  continuously.
+- When credits run out OpenSky answers 429; the backend waits for the
+  `X-Rate-Limit-Retry-After-Seconds` period and serves demo traffic meanwhile, with a banner
+  saying why. The remaining-credit count from `X-Rate-Limit-Remaining` shows in the HUD.
+- OpenSky's anonymous access can be unreliable from some cloud IP ranges. If the Render
+  deployment always shows the demo banner while it works locally, add API client credentials.
+- Render's free plan sleeps after inactivity; the first request after a sleep takes ~30–60 s.
+
+## API
+
+`GET /api/traffic?mode=live|demo` (default `live`)
+
+```jsonc
+{
+  "source": "opensky",              // or "demo"
+  "requested_mode": "live",
+  "fallback_reason": null,          // e.g. "Rate limited by OpenSky (429), retrying in 120 s"
+  "count": 9,
+  "flow": {"direction": "09", "label": "Runway 09L / 09R (eastbound ops)", "runways": ["09L","09R"]},
+  "live_status": {"auth": "anonymous", "rate_limit_remaining": "358", "backoff_s": 0, ...},
+  "aircraft": [{
+    "icao24": "800a51", "callsign": "IGO512", "airline": "IndiGo", "color": "#1d4ed8",
+    "model": "a320.glb", "lon": 77.61, "lat": 13.20, "alt_m": 1520, "agl_m": 605, "agl_ft": 1985,
+    "speed_kt": 146, "track": 90.4, "vertical_rate_fpm": -689, "pitch": -2.7, "roll": 0.0,
+    "turn_rate": 0.0, "category": "arrival", "trail": [[lon, lat, alt_m], ...]   // up to 40
+  }]
+}
+```
+
+`GET /healthz` returns poller status.
+
+## Implementation notes
+
+- **Altitude reference.** The basemap is flat, so the app treats the map surface as the 915 m
+  field elevation and draws every aircraft and trail at `MSL altitude - 915 m`. Using raw MSL
+  would float aircraft on the runway 915 m above it. The surrounding plateau is within about
+  ±50 m of the field, so this is accurate in the TMA. Telemetry and trail colours use true MSL.
+- **Model orientation.** The source models use different axes and units. `tools/prepare_models.py`
+  wraps each one in a root node so the nose points +Y (north), the fin +Z, the size is the real
+  fuselage length in metres, and the wheels sit at z = 0. deck.gl composes orientation as
+  `Rz(yaw) · Ry(slot 0) · Rx(slot 2)`, so for a north-facing model the call is
+  `getOrientation: [roll, -true_track, pitch]`: the same physical pitch / heading / bank as
+  `[pitch, -true_track, roll]` on a deck.gl nose-east model.
+- **Follow camera.** MapLibre's camera height is fixed by zoom and pitch, so the follow lock
+  limits zoom to keep the camera well above the aircraft (low aircraft at true scale, climb-outs
+  from further out) and aims at the ground point that puts the aircraft at screen centre.
+- **Runway flow** is inferred from aircraft below 1,500 m AGL within 25 km that are aligned with
+  the runways; it reads "No runway-aligned traffic" when there is no evidence.
+
+## Credits
+
+- ADS-B data: [The OpenSky Network](https://opensky-network.org). Please follow their terms of use.
+- Aircraft models: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), CC BY 4.0
+  (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
+- Basemap: © [CARTO](https://carto.com/attributions), © OpenStreetMap contributors.
+- Runway coordinates are approximate and for visualisation only. Not for navigation.

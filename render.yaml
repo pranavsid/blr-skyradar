@@ -1,0 +1,23 @@
+# Render Blueprint: one Python web service serves the API and the static 3D frontend.
+services:
+  - type: web
+    name: blr-3d-flight-radar
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # Optional OpenSky API client (https://opensky-network.org > Account > API Client).
+      # Leave unset to use anonymous access (lower daily credit limit).
+      - key: OPENSKY_CLIENT_ID
+        sync: false
+      - key: OPENSKY_CLIENT_SECRET
+        sync: false
+      # Seconds without any browser polling before the backend stops spending OpenSky credits
+      - key: IDLE_PAUSE_S
+        value: "300"

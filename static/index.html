@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BLR 3D Flight Radar · VOBL</title>
+  <meta name="description" content="Real-time 3D flight radar for Kempegowda International Airport, Bengaluru (BLR / VOBL), using OpenSky ADS-B data." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2306b6d4' d='M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Header HUD -->
+  <section id="hud" class="glass">
+    <div class="hud-top">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+        <div>
+          <h1>BLR 3D Flight Radar</h1>
+          <p class="sub">Kempegowda Intl · VOBL · Elev 3,002 ft</p>
+        </div>
+      </div>
+      <label class="switch" title="Toggle live OpenSky data or the built-in simulation">
+        <span class="switch-label" id="modeLabelLive">Live OpenSky</span>
+        <input type="checkbox" id="modeToggle" aria-label="Demo simulation" />
+        <span class="track"><span class="thumb"></span></span>
+        <span class="switch-label" id="modeLabelDemo">Demo</span>
+      </label>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-value" id="count">–</span>
+        <span class="stat-label">aircraft in BLR TMA</span>
+      </div>
+      <div class="stat flow">
+        <span class="stat-value small" id="flow">–</span>
+        <span class="stat-label">active runway flow</span>
+      </div>
+    </div>
+
+    <div class="source-line">
+      <span class="dot" id="sourceDot"></span>
+      <span id="sourceText">Connecting…</span>
+    </div>
+    <div class="banner hidden" id="fallbackBanner"></div>
+
+    <nav class="pills" id="filters" aria-label="Traffic filter">
+      <button class="pill active" data-filter="all">All <b data-count="all">0</b></button>
+      <button class="pill" data-filter="arrival">Arrivals <b data-count="arrival">0</b></button>
+      <button class="pill" data-filter="departure">Departures <b data-count="departure">0</b></button>
+      <button class="pill" data-filter="overflight">Overflights <b data-count="overflight">0</b></button>
+    </nav>
+  </section>
+
+  <!-- Legend + view controls -->
+  <section id="legend" class="glass">
+    <div class="legend-title">Trail altitude (MSL)</div>
+    <div class="legend-row"><i style="background:#10b981"></i>Below 1,500 m · final / ground</div>
+    <div class="legend-row"><i style="background:#f59e0b"></i>1,500–4,500 m · approach / climb</div>
+    <div class="legend-row"><i style="background:#06b6d4"></i>Above 4,500 m · cruise</div>
+    <div class="legend-actions">
+      <button class="ghost" id="resetView">Reset view</button>
+      <button class="ghost" id="toggleLabels">Labels: on</button>
+    </div>
+  </section>
+
+  <!-- Click-to-follow card -->
+  <aside id="card" class="glass hidden" aria-live="polite">
+    <div class="card-head">
+      <span class="livery" id="cLivery"></span>
+      <div class="card-title">
+        <div class="callsign" id="cCallsign">–</div>
+        <div class="airline" id="cAirline">–</div>
+      </div>
+      <button class="icon-btn" id="cClose" aria-label="Close">×</button>
+    </div>
+    <div class="model" id="cModel">–</div>
+    <div class="grid">
+      <div><span class="k">Altitude AGL</span><span class="v" id="cAgl">–</span></div>
+      <div><span class="k">Altitude MSL</span><span class="v" id="cMsl">–</span></div>
+      <div><span class="k">Ground speed</span><span class="v" id="cSpd">–</span></div>
+      <div><span class="k">Vertical rate</span><span class="v" id="cVs">–</span></div>
+      <div><span class="k">Track</span><span class="v" id="cTrk">–</span></div>
+      <div><span class="k">Pitch / Bank</span><span class="v" id="cAtt">–</span></div>
+      <div><span class="k">From VOBL</span><span class="v" id="cDist">–</span></div>
+      <div><span class="k">Phase</span><span class="v" id="cCat">–</span></div>
+    </div>
+    <div class="card-foot">
+      <span class="meta" id="cMeta">–</span>
+      <label class="mini-switch">
+        <input type="checkbox" id="followToggle" checked />
+        <span class="track"><span class="thumb"></span></span>
+        Follow plane
+      </label>
+    </div>
+  </aside>
+
+  <div id="tooltip" class="hidden"></div>
+  <div id="loading" class="glass">Loading 3D aircraft…</div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
