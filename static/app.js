@@ -540,7 +540,26 @@
   // expose a tiny debug handle (used by the automated smoke test)
   window.__radar = {state, map, select};
 
+  // Lift Carto Dark Matter from near-black to a dark slate grey. Kept dark on purpose:
+  // the green / amber / cyan trails and white runways need the contrast.
+  const BASEMAP_TINT = {
+    land: '#2a2f36',     // background, landcover, landuse, parks
+    water: '#1a2129',    // lakes stay darker than land so they still read
+    building: '#373d46',
+  };
+  function tintBasemap() {
+    const set = (id, prop, val) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, val); };
+    set('background', 'background-color', BASEMAP_TINT.land);
+    for (const id of ['landcover', 'landuse', 'park_national_park', 'park_nature_reserve']) {
+      set(id, 'fill-color', BASEMAP_TINT.land);
+    }
+    set('water', 'fill-color', BASEMAP_TINT.water);
+    set('building-top', 'fill-color', BASEMAP_TINT.building);
+    set('building-top', 'fill-outline-color', BASEMAP_TINT.land);
+  }
+
   map.on('load', () => {
+    tintBasemap();
     schedulePolling();
     requestAnimationFrame(frame);
   });
