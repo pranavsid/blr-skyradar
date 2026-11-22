@@ -51,6 +51,8 @@ class Aircraft:
     vertical_rate: float = 0.0  # m/s
     on_ground: bool = False
     squawk: str | None = None
+    typecode: str | None = None  # ICAO type, e.g. A21N (ADSB.lol only)
+    registration: str | None = None
     time_position: float = 0.0
     last_seen: float = 0.0
     pitch: float = 0.0
@@ -115,7 +117,7 @@ class Aircraft:
             self.category = "overflight"
 
     def to_dict(self) -> dict:
-        info = airlines.lookup(self.callsign)
+        info = airlines.lookup(self.callsign, self.typecode)
         agl = max(0.0, self.alt_m - FIELD_ELEV_M)
         return {
             "icao24": self.icao24,
@@ -136,6 +138,8 @@ class Aircraft:
             "vertical_rate_fpm": round(self.vertical_rate * 196.850394),
             "on_ground": self.on_ground,
             "squawk": self.squawk,
+            "typecode": self.typecode,
+            "registration": self.registration,
             "pitch": round(self.pitch, 2),
             "roll": round(self.roll, 2),
             "turn_rate": round(self.turn_rate, 3),
@@ -186,7 +190,12 @@ class Tracker:
             ac.squawk = s[I_SQK]
             ac.time_position = tpos
             ac.last_seen = now
+            extra = s[18] if len(s) > 18 and isinstance(s[18], dict) else {}
+            ac.typecode = extra.get("type") or ac.typecode
+            ac.registration = extra.get("reg") or ac.registration
             ac.update_attitude(prev_track, prev_t)
+            if extra.get("roll") is not None and not on_ground:
+                ac.roll = clamp(extra["roll"], -35.0, 35.0)  # measured bank beats the estimate
             ac.classify()
             if not ac.trail_t or ac.time_position > ac.trail_t[-1]:
                 ac.trail.append((ac.lon, ac.lat, ac.alt_m))

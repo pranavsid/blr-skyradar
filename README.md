@@ -1,7 +1,7 @@
 # BLR 3D Flight Radar (VOBL)
 
 Real-time 3D flight radar for **Kempegowda International Airport, Bengaluru (BLR / VOBL)**.
-Live ADS-B data from the [OpenSky Network](https://opensky-network.org), true 3D `.glb` aircraft
+Live ADS-B data from the [OpenSky Network](https://opensky-network.org) or [ADSB.lol](https://www.adsb.lol), true 3D `.glb` aircraft
 miniatures, altitude-coloured 3D trails, and a built-in traffic simulator for when live data is
 unavailable. One FastAPI service serves both the API and the frontend, so it deploys to Render as
 a single Web Service.
@@ -13,6 +13,12 @@ a single Web Service.
 - **Live OpenSky feed** for the BLR box (`12.75–13.65 N, 77.25–78.15 E`), polled every 15 s in a
   background task. Optional OAuth2 client credentials with automatic token refresh; falls back to
   anonymous access. Honours HTTP 429 and `X-Rate-Limit-Retry-After-Seconds`.
+- **ADSB.lol failover**: OpenSky blocks cloud hosts (Render included), so with `LIVE_SOURCE=auto`
+  the backend switches to [ADSB.lol](https://www.adsb.lol/docs/open-data/api) (every 30 s, optional
+  `ADSBLOL_API_KEY`) when OpenSky is unreachable or rate limited, and re-tries OpenSky every 30 min.
+  The hosted Blueprint sets `LIVE_SOURCE=adsblol`. ADSB.lol also reports aircraft type,
+  registration and bank angle, so the 3D model follows the real type (an Air India Express A320
+  gets the A320 model, not the 737 its callsign suggests).
 - **Enrichment**: rolling 40-point 3D trail per aircraft, AGL from the 915 m field elevation,
   pitch (`atan2(vertical_rate, velocity)`, clamped -6° to +15°), bank from the heading change
   between updates (coordinated-turn formula), and arrival / departure / overflight classification.
@@ -37,10 +43,11 @@ a single Web Service.
 
 ```
 backend/
-  main.py        FastAPI app: OpenSky poller, OAuth2, 429 backoff, /api/traffic, static hosting
+  main.py        FastAPI app: OpenSky / ADSB.lol poller, failover, OAuth2, 429 backoff, /api/traffic
+  adsblol.py     ADSB.lol client: converts its records to OpenSky-style state vectors
   tracker.py     per-aircraft state, 40-point trails, AGL / pitch / bank / category, runway flow
   demo.py        deterministic 12-flight VOBL simulator
-  airlines.py    callsign prefix -> airline, livery colour, model
+  airlines.py    callsign prefix -> airline, livery colour; ICAO type -> 3D model
   geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
@@ -67,6 +74,13 @@ export OPENSKY_CLIENT_ID=your-client-id
 export OPENSKY_CLIENT_SECRET=your-client-secret
 ```
 
+Force a live source (default `auto`), for example to test what Render will show:
+
+```bash
+export LIVE_SOURCE=adsblol          # or opensky
+export ADSBLOL_API_KEY=your-key     # optional
+```
+
 Run the tests: `pip install pytest && pytest -q`
 
 ## Deploy to Render
@@ -85,10 +99,14 @@ Run the tests: `pip install pytest && pytest -q`
    Render reads `render.yaml` and creates the `blr-3d-flight-radar` Python web service
    (build `pip install -r requirements.txt`, start `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`,
    health check `/healthz`).
-4. **Credentials (optional):** Render prompts for `OPENSKY_CLIENT_ID` and `OPENSKY_CLIENT_SECRET`
-   (marked `sync: false`). Leave them blank for anonymous access, or create an API client in your
-   OpenSky account page and paste them in. You can change them later under the service's
-   **Environment** tab.
+4. **Keys:** Render prompts for the values marked `sync: false`:
+   - `ADSBLOL_API_KEY`: paste your free key from https://www.adsb.lol/mmb. This is the one that
+     matters on Render, because OpenSky blocks Render's servers.
+   - `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET`: leave blank on Render (unused while
+     `LIVE_SOURCE=adsblol`). Locally they give you OpenSky's higher allowance.
+
+   You can change them later under the service's **Environment** tab. An anonymous ADSB.lol key
+   expires after 30 days; replace it there when it does.
 5. Click **Apply**. The first build takes 1–2 minutes; the app is then live at
    `https://blr-3d-flight-radar.onrender.com` (or similar). Every push to `main` redeploys.
 
@@ -108,8 +126,20 @@ the build and start commands above.
 - When credits run out OpenSky answers 429; the backend waits for the
   `X-Rate-Limit-Retry-After-Seconds` period and serves demo traffic meanwhile, with a banner
   saying why. The remaining-credit count from `X-Rate-Limit-Remaining` shows in the HUD.
-- OpenSky's anonymous access can be unreliable from some cloud IP ranges. If the Render
-  deployment always shows the demo banner while it works locally, add API client credentials.
+- **OpenSky blocks cloud providers.** Its API docs say it may block AWS and other hyperscalers,
+  and connections from Render time out (`OpenSky unreachable: ConnectTimeout`). Credentials do not
+  help. That is why the hosted app uses ADSB.lol.
+
+## ADSB.lol limits
+
+- No key: 500 requests/day **per IP**. Render's free plan shares outbound IPs between apps, so
+  use a key. Anonymous key (30 days): 500/day; free "adhoc" key on request: 1,000/day; feeder
+  key: 7,200/day. The window resets at 00:00 UTC. Details:
+  [ADSB.lol API docs](https://www.adsb.lol/docs/open-data/api).
+- At the default 30 s interval, 1,000 requests cover about 8 hours of viewing per day; the idle
+  pause applies here too. Over quota, ADSB.lol answers 429 with `Retry-After` and the app shows
+  demo traffic until it resets.
+- Data is ODbL 1.0: keep the ADSB.lol credit visible (it is in the map attribution).
 - Render's free plan sleeps after inactivity; the first request after a sleep takes ~30–60 s.
 
 ## API
@@ -118,7 +148,7 @@ the build and start commands above.
 
 ```jsonc
 {
-  "source": "opensky",              // or "demo"
+  "source": "opensky",              // "adsblol" or "demo"
   "requested_mode": "live",
   "fallback_reason": null,          // e.g. "Rate limited by OpenSky (429), retrying in 120 s"
   "count": 9,
@@ -162,7 +192,8 @@ the build and start commands above.
 
 ## Credits
 
-- ADS-B data: [The OpenSky Network](https://opensky-network.org). Please follow their terms of use.
+- ADS-B data: [The OpenSky Network](https://opensky-network.org) (follow their terms of use) and
+  [ADSB.lol](https://www.adsb.lol) (ODbL 1.0).
 - Aircraft models: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), CC BY 4.0
   (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
 - Basemap: © [CARTO](https://carto.com/attributions), © OpenStreetMap contributors.

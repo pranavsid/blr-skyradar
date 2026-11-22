@@ -1,0 +1,64 @@
+"""ADSB.lol live feed (https://api.adsb.lol), converted to OpenSky-style state vectors.
+
+OpenSky drops connections from cloud providers (AWS, GCP, Render, ...), so hosted
+deployments need a second source. ADSB.lol is community-run, ODbL-licensed, and
+also reports the aircraft type and registration, which picks a better 3D model.
+"""
+from __future__ import annotations
+
+from .geo import ARP, BBOX
+
+FT = 0.3048
+KT = 0.514444
+FPM = 0.00508
+
+# A 38 NM circle around the ARP covers the corners of the OpenSky bounding box
+# (about 0.9 x 0.9 degrees); results are clipped back to the same box.
+RADIUS_NM = 38
+URL = f"https://api.adsb.lol/v2/point/{ARP[1]}/{ARP[0]}/{RADIUS_NM}"
+
+
+def _num(v):
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+def to_states(body: dict, bbox: dict = BBOX) -> list[list]:
+    """ADSB.lol `ac` records -> OpenSky state vectors, with extras at index 18."""
+    now = (body.get("now") or 0) / 1000.0
+    states = []
+    for a in body.get("ac") or []:
+        lat, lon = _num(a.get("lat")), _num(a.get("lon"))
+        if lat is None or lon is None:
+            continue
+        if not (bbox["lamin"] <= lat <= bbox["lamax"] and bbox["lomin"] <= lon <= bbox["lomax"]):
+            continue
+        if str(a.get("category") or "").startswith("C"):
+            continue  # surface vehicles and obstacles, not aircraft
+        on_ground = a.get("alt_baro") == "ground"
+        baro = None if on_ground else _num(a.get("alt_baro"))
+        geom = _num(a.get("alt_geom"))
+        gs = _num(a.get("gs"))
+        rate = _num(a.get("baro_rate"))
+        if rate is None:
+            rate = _num(a.get("geom_rate"))
+        seen_pos = _num(a.get("seen_pos")) or 0.0
+        seen = _num(a.get("seen")) or 0.0
+        states.append([
+            str(a.get("hex") or "").lower().lstrip("~"),  # 0 icao24
+            a.get("flight") or "",                         # 1 callsign
+            "",                                            # 2 origin country (not provided)
+            now - seen_pos,                                # 3 time_position
+            now - seen,                                    # 4 last_contact
+            lon, lat,                                      # 5, 6
+            None if baro is None else baro * FT,           # 7 baro altitude, m
+            on_ground,                                     # 8
+            None if gs is None else gs * KT,               # 9 ground speed, m/s
+            _num(a.get("track")),                          # 10 true track
+            None if rate is None else rate * FPM,          # 11 vertical rate, m/s
+            None,                                          # 12 sensors
+            None if geom is None else geom * FT,           # 13 GNSS altitude (ellipsoid), m
+            a.get("squawk"),                               # 14
+            False, 0, 0,                                   # 15 spi, 16 position source, 17 category
+            {"type": a.get("t"), "reg": a.get("r"), "roll": _num(a.get("roll"))},  # 18 extras
+        ])
+    return states

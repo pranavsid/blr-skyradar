@@ -12,6 +12,16 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      # OpenSky blocks cloud hosts (Render included), so the hosted app reads ADSB.lol.
+      # "auto" = try OpenSky, switch to ADSB.lol when it is unreachable or rate limited.
+      - key: LIVE_SOURCE
+        value: adsblol
+      # Free key from https://www.adsb.lol/mmb (sent as x-api-key). Without one, the limit
+      # is 500 requests/day per IP, and Render's outbound IPs are shared with other apps.
+      - key: ADSBLOL_API_KEY
+        sync: false
+      - key: ADSBLOL_POLL_INTERVAL_S
+        value: "30"
       # Optional OpenSky API client (https://opensky-network.org > Account > API Client).
       # Leave unset to use anonymous access (lower daily credit limit).
       - key: OPENSKY_CLIENT_ID

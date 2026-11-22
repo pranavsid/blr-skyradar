@@ -1,4 +1,4 @@
-"""Offline tests: OpenSky polling (OAuth, 429 backoff, errors), enrichment, demo mode, API."""
+"""Offline tests: OpenSky + ADSB.lol polling (OAuth, failover, 429 backoff), enrichment, demo, API."""
 import asyncio
 import os
 import time
@@ -18,8 +18,8 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def make_feed(handler, client_id=None, secret=None):
-    feed = main.LiveFeed()
+def make_feed(handler, client_id=None, secret=None, live_source="opensky", adsblol_key=None):
+    feed = main.LiveFeed(live_source=live_source, adsblol_key=adsblol_key)
     feed.tokens = main.TokenManager(client_id, secret)
     return feed, httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
@@ -119,6 +119,7 @@ def test_demo_snapshot():
 
 def test_api_demo_and_fallback():
     from fastapi.testclient import TestClient
+    main.feed.live_source = "opensky"  # keep the test offline (auto would try ADSB.lol)
     main.feed.last_success = 0
     main.feed.backoff_until = time.time() + 60  # simulate a 429 so no real network call is made
     main.feed.last_error = "Rate limited by OpenSky (429), retrying in 60 s"
@@ -137,3 +138,74 @@ def test_altitude_prefers_baro_and_corrects_geo():
     assert msl_altitude(1200.0, 1100.0) == 1200.0
     assert msl_altitude(None, 1000.0) == 1000.0 - GEOID_UNDULATION_M
     assert msl_altitude(None, None) is None
+
+
+def adsblol_body(now_ms):
+    return {"now": now_ms, "msg": "No error", "ac": [
+        {"hex": "800b61", "flight": "AXB2963 ", "t": "A320", "r": "VT-EXC", "lat": 13.25, "lon": 77.60,
+         "alt_baro": 12000, "alt_geom": 12550, "gs": 300.0, "track": 230.0, "baro_rate": -1000,
+         "seen_pos": 1.0, "seen": 0.5, "squawk": "2634", "category": "A3", "roll": -12.5},
+        {"hex": "800a00", "flight": "IGO1 ", "t": "A21N", "lat": 13.199, "lon": 77.70, "alt_baro": "ground",
+         "gs": 12.0, "track": 90.0, "seen_pos": 0.2, "seen": 0.2, "category": "A3"},
+        {"hex": "0c0001", "flight": "TXLU01", "lat": 13.2, "lon": 77.7, "alt_baro": "ground", "category": "C1"},
+        {"hex": "800fff", "flight": "FAR1", "lat": 14.5, "lon": 77.7, "alt_baro": 30000, "category": "A3"},
+    ]}
+
+
+def test_adsblol_conversion_units_bbox_and_type_model():
+    from backend import adsblol
+    states = adsblol.to_states(adsblol_body(1_000_000_000_000))
+    assert [s[0] for s in states] == ["800b61", "800a00"]  # vehicle and out-of-box aircraft dropped
+    s = states[0]
+    assert s[7] == pytest.approx(12000 * 0.3048) and s[9] == pytest.approx(300 * 0.514444)
+    assert s[11] == pytest.approx(-1000 * 0.00508) and s[3] == pytest.approx(1_000_000_000 - 1.0)
+    assert states[1][8] is True and states[1][7] is None
+    tr = Tracker(); tr.ingest(states, now=1_000_000_000)
+    snap = {a["icao24"]: a for a in tr.snapshot(now=1_000_000_000)}
+    axb = snap["800b61"]
+    assert axb["airline"] == "Air India Express" and axb["model"] == "a320.glb"  # type beats callsign (b737)
+    assert axb["model_label"] == "Airbus A320" and axb["registration"] == "VT-EXC"
+    assert axb["roll"] == pytest.approx(-12.5)  # measured bank used when reported
+    assert snap["800a00"]["on_ground"] and snap["800a00"]["model_label"] == "Airbus A321neo"
+
+
+def test_auto_switches_to_adsblol_when_opensky_blocked():
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.host)
+        if req.url.host == "opensky-network.org":
+            raise httpx.ConnectTimeout("blocked")
+        assert req.headers["x-api-key"] == "KEY123"
+        return httpx.Response(200, json=adsblol_body(int(time.time() * 1000)),
+                              headers={"x-ratelimit-remaining": "998"})
+
+    feed, client = make_feed(handler, live_source="auto", adsblol_key="KEY123")
+    run(feed.poll_once(client))
+    assert calls == ["opensky-network.org", "api.adsb.lol"]
+    assert feed.available and feed.source == "adsblol" and feed.rate_limit_remaining == "998"
+    st = feed.status()
+    assert st["opensky_blocked"] and st["auth"] == "api_key" and st["poll_interval_s"] == 30
+    run(feed.poll_once(client))  # next cycle skips the blocked OpenSky entirely
+    assert calls[2:] == ["api.adsb.lol"]
+
+
+def test_auto_uses_adsblol_while_opensky_rate_limited():
+    def handler(req):
+        if req.url.host == "opensky-network.org":
+            return httpx.Response(429, headers={"X-Rate-Limit-Retry-After-Seconds": "600"})
+        assert "x-api-key" not in req.headers  # no key configured
+        return httpx.Response(200, json=adsblol_body(int(time.time() * 1000)))
+
+    feed, client = make_feed(handler, live_source="auto")
+    run(feed.poll_once(client))
+    assert feed.source == "adsblol" and feed.available and feed.pick_source() == "adsblol"
+
+
+def test_adsblol_429_backoff():
+    def handler(req):
+        return httpx.Response(429, headers={"Retry-After": "90"})
+
+    feed, client = make_feed(handler, live_source="adsblol")
+    run(feed.poll_once(client))
+    assert 85 < feed.backoff_until - time.time() <= 90 and "ADSB.lol" in feed.last_error

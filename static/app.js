@@ -233,18 +233,21 @@
     $('modeLabelLive').classList.toggle('on', state.mode === 'live');
     $('modeLabelDemo').classList.toggle('on', state.mode === 'demo');
     const ls = resp.live_status || {};
-    if (resp.source === 'opensky') {
-      const credits = ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} API credits left` : '';
-      setSource('live', `Live OpenSky ADS-B (${ls.auth === 'oauth2' ? 'OAuth2' : 'anonymous'}) · updated ${new Date().toLocaleTimeString()}${credits}`);
+    const live = resp.source === 'opensky' || resp.source === 'adsblol';
+    if (live) {
+      const name = resp.source === 'opensky' ? 'OpenSky' : 'ADSB.lol';
+      const auth = {oauth2: 'OAuth2', api_key: 'API key'}[ls.auth] || 'anonymous';
+      const credits = ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} requests left today` : '';
+      setSource('live', `Live ${name} ADS-B (${auth}) · updated ${new Date().toLocaleTimeString()}${credits}`);
     } else {
       setSource('demo', `Demo simulation · 09L/09R east flow · updated ${new Date().toLocaleTimeString()}`);
     }
     const banner = $('fallbackBanner');
     if (resp.requested_mode === 'live' && resp.source === 'demo') {
-      banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until OpenSky responds.`;
+      banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until live data returns.`;
       banner.classList.remove('hidden');
-    } else if (resp.source === 'opensky' && resp.count === 0) {
-      banner.textContent = 'OpenSky reports no aircraft in the BLR box right now. Switch to Demo to see simulated traffic.';
+    } else if (live && resp.count === 0) {
+      banner.textContent = 'The live feed reports no aircraft in the BLR box right now. Switch to Demo to see simulated traffic.';
       banner.classList.remove('hidden');
     } else {
       banner.classList.add('hidden');
@@ -273,7 +276,7 @@
     $('cAtt').textContent = `${fmt(d.pitch, 1)}° / ${fmt(d.roll, 1)}°`;
     $('cDist').textContent = `${fmt(distM(d.lon, d.lat, VOBL.lon, VOBL.lat) / 1852, 1)} NM`;
     $('cCat').textContent = p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
-    $('cMeta').textContent = `ICAO ${p.icao24.toUpperCase()}${p.squawk ? ' · SQ ' + p.squawk : ''}`;
+    $('cMeta').textContent = `ICAO ${p.icao24.toUpperCase()}${p.registration ? ' · ' + p.registration : ''}${p.typecode ? ' · ' + p.typecode : ''}${p.squawk ? ' · SQ ' + p.squawk : ''}`;
   }
 
   function select(icao) {
@@ -310,7 +313,7 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a> · Aircraft models: <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">amvlab</a> (CC BY 4.0)',
+    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/amvlab/aircraft-models" target="_blank" rel="noopener">amvlab</a> (CC BY 4.0)',
   }));
 
   const lighting = new LightingEffect({
@@ -513,7 +516,7 @@
     history.replaceState(null, '', u);
     state.planes.clear();
     deselect();
-    setSource('', state.mode === 'demo' ? 'Starting demo simulation…' : 'Connecting to OpenSky…');
+    setSource('', state.mode === 'demo' ? 'Starting demo simulation…' : 'Connecting to live ADS-B…');
     schedulePolling();
   });
   document.querySelectorAll('.pill').forEach((b) => b.addEventListener('click', () => {
