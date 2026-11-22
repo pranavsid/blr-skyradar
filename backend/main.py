@@ -133,7 +133,8 @@ class LiveFeed:
                 wait = float(retry)
             except ValueError:
                 wait = 60.0
-            self.backoff_until = time.time() + max(wait, POLL_INTERVAL_S)
+            wait = max(wait, POLL_INTERVAL_S)
+            self.backoff_until = time.time() + wait
             self.last_error = f"Rate limited by OpenSky (429), retrying in {int(wait)} s"
             log.warning(self.last_error)
             return
@@ -166,9 +167,12 @@ class LiveFeed:
                     pass  # waiting out a 429
                 elif self.idle:
                     pass  # nobody watching; save API credits
+                elif time.time() - self.last_attempt < POLL_INTERVAL_S - 1:
+                    pass  # a page request just triggered a poll; do not double-spend credits
                 else:
                     try:
-                        await self.poll_once(client)
+                        async with _kick_lock:
+                            await self.poll_once(client)
                     except Exception as exc:  # never let the poller die
                         self.last_error = f"Poller error: {exc}"
                         log.exception("poll failed")
@@ -220,7 +224,9 @@ async def traffic(mode: Literal["live", "demo"] = Query("live")):
     feed.last_client_seen = time.time()
     if was_idle and mode == "live":
         # wake the poller immediately instead of waiting for the next tick
-        asyncio.create_task(_kick())
+        task = asyncio.create_task(_kick())
+        _background.add(task)
+        task.add_done_callback(_background.discard)
     if mode == "live" and not feed.last_success and time.time() >= feed.backoff_until:
         # first visitor after a cold start: wait briefly for OpenSky instead of flashing demo data
         try:
@@ -250,15 +256,19 @@ async def traffic(mode: Literal["live", "demo"] = Query("live")):
 
 
 _kick_lock = asyncio.Lock()
+_background: set[asyncio.Task] = set()
 
 
 async def _kick():
+    """On-demand poll (cold start / waking from idle), shared with the background poller."""
     if time.time() < feed.backoff_until:
         return
     if _kick_lock.locked():  # a poll is already in flight; wait for it
         async with _kick_lock:
             return
     async with _kick_lock:
+        if time.time() - feed.last_attempt < POLL_INTERVAL_S - 1:
+            return  # polled moment ago (possibly failed); do not hammer OpenSky per visitor
         async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.0"}) as client:
             await feed.poll_once(client)
 

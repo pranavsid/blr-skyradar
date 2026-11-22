@@ -195,6 +195,7 @@
       const r = await fetch(`/api/traffic?mode=${state.mode}`, {signal: ctrl.signal, cache: 'no-store'});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const resp = await r.json();
+      if (resp.requested_mode !== state.mode) return; // user switched mode while this was in flight
       state.clockOffset = resp.server_time - Date.now() / 1000;
       state.lastFetch = Date.now();
       state.lastResponse = resp;
@@ -465,7 +466,11 @@
     const tip = $('tooltip');
     if (!info.object) { tip.classList.add('hidden'); return; }
     const p = info.object;
-    tip.innerHTML = `<b>${p.callsign}</b> · ${p.airline}<br>${fmt(Math.max(0, p.disp.alt - FIELD_ELEV_M) * 3.28084)} ft AGL · ${fmt(p.speed_kt)} kt`;
+    tip.replaceChildren();
+    const b = document.createElement('b');
+    b.textContent = p.callsign;
+    tip.append(b, ` · ${p.airline}`, document.createElement('br'),
+      `${fmt(Math.max(0, p.disp.alt - FIELD_ELEV_M) * 3.28084)} ft AGL · ${fmt(p.speed_kt)} kt`);
     tip.style.left = `${info.x}px`;
     tip.style.top = `${info.y}px`;
     tip.classList.remove('hidden');

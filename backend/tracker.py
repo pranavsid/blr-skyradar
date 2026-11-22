@@ -11,6 +11,7 @@ from .geo import ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distanc
 
 TRAIL_POINTS = 40
 PRUNE_AFTER_S = 180
+STALE_POSITION_S = 60  # hide (but keep tracking) aircraft whose last position is older than this
 
 # OpenSky state vector indices
 I_ICAO, I_CS, I_COUNTRY, I_TPOS, I_LAST, I_LON, I_LAT, I_BARO, I_GND, I_VEL, I_TRK, I_VR, _, I_GEO, I_SQK = range(15)
@@ -18,6 +19,21 @@ I_ICAO, I_CS, I_COUNTRY, I_TPOS, I_LAST, I_LON, I_LAT, I_BARO, I_GND, I_VEL, I_T
 
 def clamp(v, lo, hi):
     return max(lo, min(hi, v))
+
+
+# OpenSky geo_altitude is GNSS height above the WGS84 ellipsoid. Around BLR the
+# geoid (mean sea level) sits roughly 86 m below the ellipsoid (EGM96, approximate),
+# so raw GPS heights read ~86 m low. Barometric altitude is what ATC and flight
+# trackers display, so prefer it and only fall back to corrected GPS height.
+GEOID_UNDULATION_M = -86.0
+
+
+def msl_altitude(baro: float | None, geo: float | None) -> float | None:
+    if baro is not None:
+        return float(baro)
+    if geo is not None:
+        return float(geo) - GEOID_UNDULATION_M
+    return None
 
 
 @dataclass
@@ -142,16 +158,22 @@ class Tracker:
                 continue
             icao = s[I_ICAO]
             ac = self.aircraft.get(icao) or Aircraft(icao24=icao)
+            tpos = float(s[I_TPOS] or s[I_LAST] or now)
+            if ac.trail_t and tpos <= ac.trail_t[-1]:
+                ac.last_seen = now  # same position report polled twice; keep attitude as is
+                continue
             prev_track = ac.track if ac.trail else None
             prev_t = ac.time_position if ac.trail else None
 
             on_ground = bool(s[I_GND])
             geo, baro = s[I_GEO], s[I_BARO]
-            alt = geo if geo is not None else baro
+            alt = msl_altitude(baro, geo)
             if on_ground:
                 alt = FIELD_ELEV_M
             elif alt is None:
                 alt = ac.alt_m  # keep last known altitude
+            else:
+                alt = max(alt, FIELD_ELEV_M)  # never draw an airborne aircraft underground
             ac.callsign = (s[I_CS] or "").strip()
             ac.origin_country = s[I_COUNTRY] or ""
             ac.lon, ac.lat = float(s[I_LON]), float(s[I_LAT])
@@ -162,7 +184,7 @@ class Tracker:
             ac.vertical_rate = float(s[I_VR] or 0.0)
             ac.on_ground = on_ground
             ac.squawk = s[I_SQK]
-            ac.time_position = float(s[I_TPOS] or s[I_LAST] or now)
+            ac.time_position = tpos
             ac.last_seen = now
             ac.update_attitude(prev_track, prev_t)
             ac.classify()
@@ -176,8 +198,9 @@ class Tracker:
         for k in [k for k, a in self.aircraft.items() if now - a.last_seen > PRUNE_AFTER_S]:
             del self.aircraft[k]
 
-    def snapshot(self) -> list[dict]:
-        return [a.to_dict() for a in self.aircraft.values()]
+    def snapshot(self, now: float | None = None) -> list[dict]:
+        now = now or time.time()
+        return [a.to_dict() for a in self.aircraft.values() if now - a.time_position <= STALE_POSITION_S]
 
 
 def runway_flow(aircraft: list[dict]) -> dict:

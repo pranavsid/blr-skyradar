@@ -38,7 +38,7 @@ def test_anonymous_success_and_enrichment():
     assert feed.available and feed.auth_mode == "anonymous" and feed.rate_limit_remaining == "399"
     a = feed.tracker.snapshot()[0]
     assert a["airline"] == "IndiGo" and a["color"] == "#1d4ed8" and a["model"] == "a320.glb"
-    assert a["agl_m"] == pytest.approx(1520 - 915, abs=0.2)
+    assert a["agl_m"] == pytest.approx(1500 - 915, abs=0.2)  # baro preferred over geo
     assert a["pitch"] == pytest.approx(-2.67, abs=0.05)  # atan2(-3.5, 75)
     assert a["category"] == "arrival"
 
@@ -93,14 +93,18 @@ def test_unreachable_sets_error():
 
 def test_trail_buffer_bank_and_prune():
     tr = Tracker()
-    t0 = time.time() - 1000
+    t0 = time.time() - 49 * 15
     for i in range(50):
         s = list(STATE); s[3] = s[4] = t0 + i * 15; s[10] = (90 + i * 30) % 360  # 2 deg/s right turn
         tr.ingest([s], now=t0 + i * 15)
     a = tr.snapshot()[0]
     assert len(a["trail"]) == 40 and len(a["trail"][0]) == 3
     assert a["roll"] > 10  # right bank for a right turn
-    tr.prune(t0 + 49 * 15 + 181)
+    s = list(STATE); s[3] = s[4] = t0 + 49 * 15  # duplicate report must not decay the bank
+    tr.ingest([s], now=t0 + 49 * 15 + 5)
+    assert tr.snapshot()[0]["roll"] == a["roll"]
+    assert tr.snapshot(now=t0 + 49 * 15 + 61) == []  # stale position hidden
+    tr.prune(t0 + 49 * 15 + 186)
     assert tr.aircraft == {}
 
 
@@ -126,3 +130,10 @@ def test_api_demo_and_fallback():
         assert r["flow"]["direction"] in ("09", None)
         assert c.get("/").status_code == 200 and c.get("/models/a380.glb").status_code == 200
         assert c.get("/healthz").json()["ok"] is True
+
+
+def test_altitude_prefers_baro_and_corrects_geo():
+    from backend.tracker import msl_altitude, GEOID_UNDULATION_M
+    assert msl_altitude(1200.0, 1100.0) == 1200.0
+    assert msl_altitude(None, 1000.0) == 1000.0 - GEOID_UNDULATION_M
+    assert msl_altitude(None, None) is None

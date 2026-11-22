@@ -141,6 +141,13 @@ the build and start commands above.
   field elevation and draws every aircraft and trail at `MSL altitude - 915 m`. Using raw MSL
   would float aircraft on the runway 915 m above it. The surrounding plateau is within about
   ±50 m of the field, so this is accurate in the TMA. Telemetry and trail colours use true MSL.
+- **Altitude source.** OpenSky gives two altitudes: `baro_altitude` (pressure altitude, what ATC
+  and flight trackers show) and `geo_altitude` (GNSS height above the WGS84 ellipsoid). Around
+  BLR the geoid sits roughly 86 m below the ellipsoid, so raw GNSS height reads about 86 m low
+  and can put aircraft on short final underground. The tracker prefers barometric altitude, falls
+  back to GNSS height plus the geoid correction (`GEOID_UNDULATION_M` in `backend/tracker.py`),
+  and never draws an airborne aircraft below the field. Barometric altitude is referenced to
+  1013.25 hPa, so expect a few tens of metres of error on days far from standard pressure.
 - **Model orientation.** The source models use different axes and units. `tools/prepare_models.py`
   wraps each one in a root node so the nose points +Y (north), the fin +Z, the size is the real
   fuselage length in metres, and the wheels sit at z = 0. deck.gl composes orientation as
