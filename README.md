@@ -44,8 +44,9 @@ a single Web Service.
   the "Clouds" button or `?clouds=off` hides the cloud ring.
 - **3D aircraft**: deck.gl `ScenegraphLayer` with ten detailed models from Flightradar24 (A320,
   A321, 737, 787, A330, A350, 777, A380, ATR, business jet), picked from the ICAO type code when
-  the feed has it, else from the airline. Tinted with the airline livery, scaled with zoom (about
-  64 px at city zoom, true size near the runway), and loaded lazily only when a plane needs one.
+  the feed has it, else from the airline. Painted per airline (body, belly, tail, engines,
+  winglets; see `static/liveries.js`), scaled with zoom (about 64 px at city zoom, true size near
+  the runway), and loaded lazily only when a plane needs one.
 - **60 FPS dead reckoning**: between polls, aircraft move along their track at ground speed
   (following their turn rate), and corrections blend in over about 0.7 s when new data arrives.
 - **3D trails**: deck.gl `PathLayer` with per-vertex colour by MSL altitude:
@@ -75,12 +76,16 @@ backend/
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
   scene.js       diorama layer: palettes, basemap style, airport, runway lights, nav lights, clouds
+  liveries.js    airline code -> zone colours (body, belly, tail, engine, winglet)
   airport.json   VOBL aprons, taxiways, terminals, buildings, jet bridges, stands (from OSM)
   models/        a320, a321, b737, b787, a330, a350, b777, a380, atr, bizjet .glb (+ fallback.glb),
                  see ATTRIBUTION.md
 tools/prepare_models.py   downloads and normalises the .glb models (already done; output committed).
                           Needs Node (npx) for gltf-pipeline and gltf-transform; run with
                           `uv run --with numpy --with pillow python tools/prepare_models.py [slot ...]`
+tools/paint_zones.py      splits each model into livery zones in place (already done; output committed).
+                          `uv run --with numpy python tools/paint_zones.py [slot ...] [--dry-run]
+                          [--preview DIR]`; run after prepare_models.py, already-zoned files are skipped
 tools/fetch_airport.py    rebuilds static/airport.json from the Overpass API
                           (`python3 tools/fetch_airport.py`, or `--from-file raw.json`)
 tests/test_backend.py     offline tests (OAuth, 429, fallback, trails, demo, API)
@@ -230,6 +235,13 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
   `Rz(yaw) · Ry(slot 0) · Rx(slot 2)`, so for a north-facing model the call is
   `getOrientation: [roll, -true_track, pitch]`: the same physical pitch / heading / bank as
   `[pitch, -true_track, roll]` on a deck.gl nose-east model.
+- **Liveries.** `tools/paint_zones.py` sorts each model's triangles into zones by geometry
+  (tail = fin above the crown in the rear 30 %, belly = lower fuselage, engine = nacelle-shaped or
+  nacelle-named parts, winglet = raised outer span) and gives each zone its own material
+  (`<name>#<zone>`), without growing the file. The frontend fetches each .glb once and, per
+  airline, hands deck.gl a copy of the glTF JSON with those materials' `baseColorFactor` set, so
+  vertex and texture buffers are shared. Unknown carriers get a white jet with the backend's
+  airline colour on the fin.
 - **Follow camera.** MapLibre's camera height is fixed by zoom and pitch, so the follow lock
   limits zoom to keep the camera well above the aircraft (low aircraft at true scale, climb-outs
   from further out) and aims at the ground point that puts the aircraft at screen centre.

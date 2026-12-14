@@ -46,7 +46,7 @@
     lastResponse: null,
     modelOverride: {},      // model -> 'fallback' if a .glb failed to load
     routes: new Map(),      // 'mode:callsign' -> {t, pending, data} from /api/route
-    modelsSeen: new Set(),  // models are ~1-2 MB each, so a layer is only created once a plane needs it
+    modelsSeen: new Map(),  // 'model|livery' -> {key, painted, fetch}: a layer is only created once a plane needs it
     pendingFly: false,
     hover: null,
     tod: ['day', 'dusk', 'night'].includes(params.get('tod')) ? params.get('tod') : 'auto', // lighting override
@@ -449,6 +449,19 @@
     return offsetLL(d.lon, d.lat, Math.sin(b) * h, Math.cos(b) * h);
   }
 
+  /** Fetch and parse each .glb once, however many livery layers use it. Explicit loadOptions make
+   * deck's default fetch load directly instead of subscribing the first caller to later reloads. */
+  const gltfCache = new Map();
+  const deckFetch = deck.Layer.defaultProps.fetch.value;
+  function loadGLTF(url, ctx) {
+    if (!gltfCache.has(url)) {
+      const pending = Promise.resolve(deckFetch(url, {...ctx, loadOptions: {...(ctx.loadOptions || {})}, signal: undefined}));
+      pending.catch(() => gltfCache.delete(url));
+      gltfCache.set(url, pending);
+    }
+    return gltfCache.get(url);
+  }
+
   function buildLayers(planes, scale) {
     const sel = state.selected;
     const active = state.activeEnds || new Set();
@@ -503,21 +516,31 @@
       }));
     }
 
-    // one ScenegraphLayer per .glb
-    const byModel = {};
+    // one ScenegraphLayer per model and livery: the .glb is fetched once, each airline gets a
+    // repainted copy of its (small) JSON, and the vertex and texture buffers stay shared
+    const groups = new Map();
     for (const p of planes) {
       const m = (p.model || 'a320.glb').replace('.glb', '');
       const key = state.modelOverride[m] || (MODELS.includes(m) ? m : 'a320');
-      (byModel[key] = byModel[key] || []).push(p);
+      const liv = key === 'fallback' ? {key: 'tint'} : Liveries.forPlane(p);
+      const id = `${key}|${liv.key}`;
+      if (!groups.has(id)) groups.set(id, {key, liv, data: []});
+      groups.get(id).data.push(p);
     }
-    for (const key of [...MODELS, 'fallback']) {
-      const data = byModel[key] || [];
-      if (data.length) state.modelsSeen.add(key);
-      if (!state.modelsSeen.has(key)) continue;
+    for (const [id, {key, liv}] of groups) {
+      if (state.modelsSeen.has(id)) continue;
+      const painted = liv.key !== 'tint';
+      const fetch = painted ? (url, ctx) => loadGLTF(url, ctx).then((gltf) => Liveries.paint(gltf, liv.colors)) : undefined;
+      state.modelsSeen.set(id, {key, painted, fetch});
+    }
+    for (const [id, {key, painted, fetch}] of state.modelsSeen) {
+      if (state.modelOverride[key] && key !== 'fallback') continue;
+      const data = groups.has(id) ? groups.get(id).data : [];
       layers.push(new ScenegraphLayer({
-        id: `aircraft-${key}`,
+        id: `aircraft-${id}`,
         data,
         scenegraph: `/models/${key}.glb`,
+        ...(fetch ? {fetch} : {}), // an explicit undefined would replace deck's default fetch
         visible: data.length > 0,
         pickable: true,
         autoHighlight: true,
@@ -530,7 +553,8 @@
         // deck.gl builds R = Rz(slot1) * Ry(slot0) * Rx(slot2): with a north-facing nose, Rx is the
         // pitch axis and Ry the roll axis, so true [pitch, -track, roll] maps to [roll, -track, pitch].
         getOrientation: (p) => [p.disp.roll, -p.disp.track, p.disp.pitch],
-        getColor: (p) => [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255],
+        // painted models keep their livery; the animated fallback is still tinted by airline colour
+        getColor: (p) => (painted ? [255, 255, 255, 255] : [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255]),
         onError: (err) => {
           if (key !== 'fallback' && !state.modelOverride[key]) {
             console.warn(`Model ${key}.glb failed, using fallback`, err);
