@@ -22,6 +22,13 @@ services:
         sync: false
       - key: ADSBLOL_POLL_INTERVAL_S
         value: "30"
+      # Extra position feeds merged with the primary one (newest report per aircraft wins).
+      # FlyItalyADSB: free key from https://flyitalyadsb.com/data/api/ (30/min, 300k/month).
+      - key: FLYITALYADSB_KEY
+        sync: false
+      # adsb.fi needs no key; set to "0" if it refuses Render's IPs.
+      - key: ADSBFI_ENABLED
+        value: "1"
       # Optional OpenSky API client (https://opensky-network.org > Account > API Client).
       # Leave unset to use anonymous access (lower daily credit limit).
       - key: OPENSKY_CLIENT_ID

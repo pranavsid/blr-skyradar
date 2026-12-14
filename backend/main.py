@@ -4,6 +4,8 @@
   anonymous otherwise), honours HTTP 429 + X-Rate-Limit-Retry-After-Seconds.
 * OpenSky blocks cloud hosts, so in "auto" mode it switches to ADSB.lol (every 30 s,
   optional ADSBLOL_API_KEY) when OpenSky is unreachable or rate limited.
+* Extra position feeds merged into the same tracker by transponder address (newest report
+  wins): adsb.fi every 6 s (no key) and FlyItalyADSB every 10 s (FLYITALYADSB_KEY).
 * Keeps a rolling 40-point 3D trail per aircraft and derives AGL, pitch, bank and category.
 * Falls back to a deterministic demo simulation when live data is unavailable.
 * Serves the static frontend, so the whole app is a single Render Web Service.
@@ -43,6 +45,12 @@ STALE_AFTER_S = 75  # live data older than this counts as unavailable
 LIVE_SOURCE = os.getenv("LIVE_SOURCE", "auto").strip().lower()
 ADSBLOL_API_KEY = os.getenv("ADSBLOL_API_KEY") or None
 ADSBLOL_POLL_INTERVAL_S = float(os.getenv("ADSBLOL_POLL_INTERVAL_S", "30"))
+# Extra feeds, merged with the primary one. adsb.fi allows 1 request/s; FlyItalyADSB's free key
+# 30/min and 300,000/month (it reports X-FIA-Used-Month).
+ADSBFI_ENABLED = os.getenv("ADSBFI_ENABLED", "1") != "0"
+ADSBFI_POLL_INTERVAL_S = float(os.getenv("ADSBFI_POLL_INTERVAL_S", "6"))
+FLYITALYADSB_KEY = os.getenv("FLYITALYADSB_KEY") or None
+FLYITALY_POLL_INTERVAL_S = max(10.0, float(os.getenv("FLYITALY_POLL_INTERVAL_S", "10")))
 OPENSKY_RETRY_S = float(os.getenv("OPENSKY_RETRY_S", "1800"))  # re-try a blocked OpenSky after this
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=6.0)  # blocked hosts time out on connect; fail fast
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -93,8 +101,40 @@ class TokenManager:
 OK, UNREACHABLE, LIMITED, FAILED = "ok", "unreachable", "rate_limited", "failed"
 
 
+class ExtraFeed:
+    """A secondary ADSBexchange-v2 feed polled on its own clock and merged into the tracker."""
+
+    def __init__(self, name: str, label: str, url: str, interval: float, headers: dict | None = None,
+                 used_header: str | None = None):
+        self.name, self.label, self.url, self.interval = name, label, url, interval
+        self.headers = headers or {}
+        self.used_header = used_header
+        self.last_success = 0.0
+        self.last_error: str | None = None
+        self.backoff_until = 0.0
+        self.count = 0
+        self.used: str | None = None
+
+    def status(self) -> dict:
+        now = time.time()
+        return {"label": self.label, "ok": now - self.last_success < STALE_AFTER_S,
+                "count": self.count, "last_error": self.last_error, "used_month": self.used,
+                "last_success_age_s": None if not self.last_success else round(now - self.last_success, 1)}
+
+
+def default_extras() -> list[ExtraFeed]:
+    out = []
+    if ADSBFI_ENABLED:
+        out.append(ExtraFeed("adsbfi", "adsb.fi", adsblol.ADSBFI_URL, ADSBFI_POLL_INTERVAL_S))
+    if FLYITALYADSB_KEY:
+        out.append(ExtraFeed("flyitaly", "FlyItalyADSB", adsblol.FLYITALY_URL, FLYITALY_POLL_INTERVAL_S,
+                             {"X-Api-Key": FLYITALYADSB_KEY}, "X-FIA-Used-Month"))
+    return out
+
+
 class LiveFeed:
-    def __init__(self, live_source: str = LIVE_SOURCE, adsblol_key: str | None = ADSBLOL_API_KEY):
+    def __init__(self, live_source: str = LIVE_SOURCE, adsblol_key: str | None = ADSBLOL_API_KEY,
+                 extras: list[ExtraFeed] | None = None):
         if live_source not in ("auto", "opensky", "adsblol"):
             log.warning("Unknown LIVE_SOURCE %r, using auto", live_source)
             live_source = "auto"
@@ -112,6 +152,7 @@ class LiveFeed:
         self.auth_mode = "anonymous"
         self.last_client_seen = time.time()
         self.opensky_time: float | None = None
+        self.extras = default_extras() if extras is None else extras
 
     # ---------- source selection ----------
     def pick_source(self) -> str:
@@ -140,6 +181,8 @@ class LiveFeed:
 
     @property
     def available(self) -> bool:
+        if any(e.last_success and time.time() - e.last_success < STALE_AFTER_S for e in self.extras):
+            return True
         return time.time() - self.last_success < STALE_AFTER_S and time.time() >= self.backoff_until
 
     @property
@@ -161,6 +204,7 @@ class LiveFeed:
             "rate_limit_remaining": self.rate_limit_remaining,
             "poll_interval_s": self.poll_interval,
             "paused_idle": self.idle,
+            "extra_sources": {e.name: e.status() for e in self.extras},
         }
 
     # ---------- polling ----------
@@ -258,6 +302,50 @@ class LiveFeed:
         self._accept("adsblol", adsblol.to_states(body))
         return OK
 
+    async def poll_extra(self, client: httpx.AsyncClient, ex: ExtraFeed) -> str:
+        if time.time() < ex.backoff_until:
+            return LIMITED
+        try:
+            r = await client.get(ex.url, headers=ex.headers, timeout=HTTP_TIMEOUT)
+        except httpx.HTTPError as exc:
+            ex.last_error = f"{ex.label} unreachable: {type(exc).__name__}"
+            ex.backoff_until = time.time() + 60
+            return UNREACHABLE
+        if ex.used_header:
+            ex.used = r.headers.get(ex.used_header, ex.used)
+        if r.status_code == 429:
+            try:
+                wait = float(r.headers.get("Retry-After") or 60)
+            except ValueError:
+                wait = 60.0
+            ex.backoff_until = time.time() + max(wait, ex.interval)
+            ex.last_error = f"Rate limited by {ex.label} (429)"
+            return LIMITED
+        if r.status_code != 200:
+            ex.last_error = f"{ex.label} HTTP {r.status_code}"
+            ex.backoff_until = time.time() + (600 if r.status_code in (401, 403) else 30)
+            return FAILED
+        try:
+            states = adsblol.to_states(r.json())
+        except (ValueError, TypeError, AttributeError):
+            ex.last_error = f"{ex.label} returned invalid data"
+            return FAILED
+        self.tracker.ingest(states, time.time())
+        ex.count, ex.last_success, ex.last_error = len(states), time.time(), None
+        return OK
+
+    async def run_extra(self, ex: ExtraFeed):
+        async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.3"}) as client:
+            while True:
+                started = time.time()
+                if not self.idle:
+                    try:
+                        await self.poll_extra(client, ex)
+                    except Exception as exc:  # never let the poller die
+                        ex.last_error = f"Poller error: {exc}"
+                        log.exception("%s poll failed", ex.name)
+                await asyncio.sleep(max(1.0, ex.interval - (time.time() - started)))
+
     async def run(self):
         async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.1"}) as client:
             while True:
@@ -283,13 +371,14 @@ feed = LiveFeed()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    tasks = []
     if os.getenv("DISABLE_POLLER") != "1":
-        task = asyncio.create_task(feed.run())
-    else:
-        task = None
+        tasks.append(asyncio.create_task(feed.run()))
+        tasks += [asyncio.create_task(feed.run_extra(ex)) for ex in feed.extras]
+        log.info("extra feeds: %s", ", ".join(e.label for e in feed.extras) or "none")
     yield
-    if task:
-        task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 app = FastAPI(title="BLR 3D Flight Radar", lifespan=lifespan)
@@ -381,13 +470,16 @@ async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Li
     live = mode == "live" and feed.available
     planes = feed.tracker.snapshot() if live else demo.snapshot()
     ac = next((a for a in planes if (a.get("callsign") or "").strip().upper() == cs), None)
-    out = {"callsign": cs, "found": False, "origin": None, "destination": None, "plausible": None,
-           "source": "adsbdb" if live else "demo", "error": None}
+    out = {"callsign": cs, "found": False, "origin": None, "destination": None, "via": [], "plausible": None,
+           "source": None if live else "demo", "error": None}
     if ac is None:
         out["error"] = "Not on the radar"
         return out
     if live:
         r, out["error"] = await routes.cache.lookup(cs)
+        if r:
+            out["source"] = r["source"]
+            r = routes.pick_leg(r, ac.get("category"))
     else:
         r = demo.route(cs)
     if r:

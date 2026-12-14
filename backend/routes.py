@@ -1,9 +1,13 @@
 """Origin / destination for the follow card.
 
-Routes come from adsbdb.com (free, no key), a community database keyed by callsign. To keep
-the endpoint from being used to hammer adsbdb, only callsigns currently on the radar are
-looked up, answers are cached (hits 12 h, misses 1 h, errors 2 min), concurrent requests for
-the same callsign share one upstream call, and upstream calls are capped per minute.
+Routes come from Virtual Radar Server's standing data (CC0, served by adsb.lol), keyed by
+callsign. It lists every stop of a multi-leg flight, so the leg that touches BLR is picked by
+what the radar sees (`pick_leg`). adsbdb.com is a second source only when ROUTES_ADSBDB=1:
+its route data may not be republished without its owner's permission, so it is off by default.
+
+To keep the endpoint from being used to hammer the databases, only callsigns currently on the
+radar are looked up, answers are cached (hits 12 h, misses 1 h, errors 2 min), concurrent
+requests for the same callsign share one upstream call, and upstream calls are capped per minute.
 
 Airlines reuse flight numbers, so a callsign route can be stale. Each answer is checked
 against what the radar sees: an arrival has to end at BLR and a departure has to start there.
@@ -12,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import time
 from collections import deque
@@ -21,6 +26,8 @@ import httpx
 log = logging.getLogger("blr-radar.routes")
 
 URL = "https://api.adsbdb.com/v0/callsign/{}"
+VRS_URL = "https://vrs-standing-data.adsb.lol/routes/{}/{}.json"
+USE_ADSBDB = os.getenv("ROUTES_ADSBDB", "0") == "1"
 CALLSIGN_RE = re.compile(r"^[A-Z0-9]{3,8}$")
 HIT_TTL_S, MISS_TTL_S, ERROR_TTL_S = 12 * 3600, 3600, 120
 MAX_UPSTREAM_PER_MIN = 30
@@ -76,6 +83,50 @@ def parse_adsbdb(payload: dict) -> dict | None:
     if not o or not d:
         return None
     return {"origin": o, "destination": d}
+
+
+def parse_vrs(payload: dict) -> dict | None:
+    """VRS standing-data route -> {"stops": [airport, ...]} (two or more), or None."""
+    aps = payload.get("_airports") if isinstance(payload, dict) else None
+    if not isinstance(aps, list):
+        return None
+
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) else None
+
+    stops = []
+    for a in aps:
+        if not isinstance(a, dict) or not isinstance(a.get("icao"), str) or not a["icao"]:
+            return None
+        country = a.get("countryiso2") if isinstance(a.get("countryiso2"), str) else ""
+        stops.append({"iata": a.get("iata") if isinstance(a.get("iata"), str) else "", "icao": a["icao"],
+                      "name": a.get("name") if isinstance(a.get("name"), str) else "",
+                      "city": a.get("location") if isinstance(a.get("location"), str) else "",
+                      "country": "India" if country == "IN" else country,
+                      "lat": num(a.get("lat")), "lon": num(a.get("lon"))})
+    return {"stops": stops} if len(stops) >= 2 else None
+
+
+def pick_leg(route: dict, category: str | None) -> dict:
+    """{"stops"} -> the leg the radar is watching: {"origin", "destination", "via"}.
+
+    An arrival flies the leg that ends at BLR, a departure the one that starts there. A route
+    that does not touch BLR keeps its first and last stop (and fails `plausible` for BLR traffic).
+    """
+    stops = route["stops"]
+    codes = [s["icao"] for s in stops]
+    if HOME in codes:
+        i = codes.index(HOME)
+        if category == "departure" and i < len(stops) - 1 or (category != "arrival" and i == 0):
+            o, d = i, i + 1
+        elif i > 0:
+            o, d = i - 1, i
+        else:
+            o, d = i, i + 1
+    else:
+        o, d = 0, len(stops) - 1
+    return {"origin": stops[o], "destination": stops[d],
+            "via": [s["iata"] or s["icao"] for s in stops[o + 1:d]]}
 
 
 def plausible(route: dict, category: str | None) -> bool | None:
@@ -136,18 +187,14 @@ class RouteCache:
         self._calls.append(time.time())
         result: tuple[dict | None, str | None] = (None, "Route lookup failed")
         try:
-            r = await self._client_get().get(URL.format(cs))
-            if r.status_code == 404:
-                self._store(cs, None, MISS_TTL_S)
-                result = (None, None)
-            elif r.status_code == 429:
-                result = (None, "Route database is rate limiting, try again shortly")
-                self._store(cs, None, ERROR_TTL_S, result[1])
-            else:
-                r.raise_for_status()
-                route = parse_adsbdb(r.json())
-                self._store(cs, route, HIT_TTL_S if route else MISS_TTL_S)
-                result = (route, None)
+            route = await self._fetch(VRS_URL.format(cs[:2], cs), parse_vrs, "vrs")
+            if route is None and USE_ADSBDB:
+                route = await self._fetch(URL.format(cs), parse_adsbdb, "adsbdb")
+            self._store(cs, route, HIT_TTL_S if route else MISS_TTL_S)
+            result = (route, None)
+        except _RateLimited:
+            result = (None, "Route database is rate limiting, try again shortly")
+            self._store(cs, None, ERROR_TTL_S, result[1])
         except (httpx.HTTPError, ValueError, TypeError, AttributeError) as e:
             log.warning("route lookup %s failed: %s", cs, e)
             result = (None, "Route database unreachable")
@@ -157,6 +204,24 @@ class RouteCache:
             if not fut.done():
                 fut.set_result(result)  # waiters must never hang, whatever happened above
         return result
+
+
+    async def _fetch(self, url: str, parse, src: str) -> dict | None:
+        """One database: route ({"stops", "source"}) or None if it does not know the callsign."""
+        r = await self._client_get().get(url)
+        if r.status_code == 404:
+            return None
+        if r.status_code == 429:
+            raise _RateLimited()
+        r.raise_for_status()
+        route = parse(r.json())
+        if route and "stops" not in route:  # adsbdb: origin and destination only
+            route = {"stops": [route["origin"], route["destination"]]}
+        return {**route, "source": src} if route else None
+
+
+class _RateLimited(Exception):
+    pass
 
 
 cache = RouteCache()

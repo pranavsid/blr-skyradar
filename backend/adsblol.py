@@ -1,5 +1,8 @@
 """ADSB.lol live feed (https://api.adsb.lol), converted to OpenSky-style state vectors.
 
+adsb.fi and FlyItalyADSB answer in the same ADSBexchange v2 shape, so `to_states` reads
+all three (adsb.fi names the list `aircraft` and, like FlyItalyADSB, gives `now` in seconds).
+
 OpenSky drops connections from cloud providers (AWS, GCP, Render, ...), so hosted
 deployments need a second source. ADSB.lol is community-run, ODbL-licensed, and
 also reports the aircraft type and registration, which picks a better 3D model.
@@ -16,6 +19,8 @@ FPM = 0.00508
 # (about 0.9 x 0.9 degrees); results are clipped back to the same box.
 RADIUS_NM = 38
 URL = f"https://api.adsb.lol/v2/point/{ARP[1]}/{ARP[0]}/{RADIUS_NM}"
+ADSBFI_URL = f"https://opendata.adsb.fi/api/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{RADIUS_NM}"
+FLYITALY_URL = f"https://api.flyitalyadsb.com/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{round(RADIUS_NM * 1.852)}"  # km
 
 
 def _num(v):
@@ -24,9 +29,11 @@ def _num(v):
 
 def to_states(body: dict, bbox: dict = BBOX) -> list[list]:
     """ADSB.lol `ac` records -> OpenSky state vectors, with extras at index 18."""
-    now = (body.get("now") or 0) / 1000.0
+    now = float(body.get("now") or 0)
+    if now > 1e11:  # ADSB.lol: milliseconds; adsb.fi and FlyItalyADSB: seconds
+        now /= 1000.0
     states = []
-    for a in body.get("ac") or []:
+    for a in body.get("ac") or body.get("aircraft") or []:
         lat, lon = _num(a.get("lat")), _num(a.get("lon"))
         if lat is None or lon is None:
             continue

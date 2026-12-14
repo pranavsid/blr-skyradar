@@ -19,7 +19,7 @@ def run(coro):
 
 
 def make_feed(handler, client_id=None, secret=None, live_source="opensky", adsblol_key=None):
-    feed = main.LiveFeed(live_source=live_source, adsblol_key=adsblol_key)
+    feed = main.LiveFeed(live_source=live_source, adsblol_key=adsblol_key, extras=[])
     feed.tokens = main.TokenManager(client_id, secret)
     return feed, httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
@@ -228,30 +228,102 @@ def test_route_parse_and_plausibility():
     assert routes.plausible(r, "overflight") is None
 
 
-def test_route_cache_hits_misses_dedup_and_budget(monkeypatch):
+def vrs_body(cs, stops):
+    return {"callsign": cs, "airline_code": cs[:3], "_airports": [
+        {"icao": i, "iata": a, "name": f"{a} Airport", "location": a.title(), "countryiso2": "IN",
+         "lat": 10.0 + n, "lon": 77.0} for n, (i, a) in enumerate(stops)]}
+
+
+def test_route_cache_vrs_first_hits_misses_dedup_and_budget(monkeypatch):
     from backend import routes
     calls = []
 
     def handler(req):
-        calls.append(req.url.path)
-        if req.url.path.endswith("UAE568"):
-            return httpx.Response(200, json=ADSBDB_BODY)
-        return httpx.Response(404, json={"response": "unknown callsign"})
+        calls.append(req.url.host + req.url.path)
+        if req.url.path.endswith("/AK/AKJ1572.json"):
+            return httpx.Response(200, json=vrs_body("AKJ1572", [("VEGK", "GOP"), ("VOBL", "BLR")]))
+        return httpx.Response(404)
 
+    monkeypatch.setattr(routes, "USE_ADSBDB", False)
     cache = routes.RouteCache()
     cache._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     async def go():
-        a, b = await asyncio.gather(cache.lookup("UAE568"), cache.lookup("UAE568"))
-        assert a == b and a[0]["origin"]["iata"] == "DXB" and a[1] is None
-        assert (await cache.lookup("UAE568"))[0]["destination"]["iata"] == "BLR"  # cached
+        a, b = await asyncio.gather(cache.lookup("AKJ1572"), cache.lookup("AKJ1572"))
+        assert a == b and a[1] is None and a[0]["source"] == "vrs"
+        assert [x["iata"] for x in a[0]["stops"]] == ["GOP", "BLR"]
+        assert (await cache.lookup("AKJ1572"))[0]["stops"][1]["iata"] == "BLR"  # cached
         assert await cache.lookup("ZZZ999") == (None, None)  # unknown, cached as a miss
         assert await cache.lookup("ZZZ999") == (None, None)
-        monkeypatch.setattr(routes, "MAX_UPSTREAM_PER_MIN", len(calls))
+        monkeypatch.setattr(routes, "MAX_UPSTREAM_PER_MIN", 2)
         route, err = await cache.lookup("ABC123")
         assert route is None and "busy" in err
     run(go())
-    assert calls == ["/v0/callsign/UAE568", "/v0/callsign/ZZZ999"]
+    # adsbdb is never asked while ROUTES_ADSBDB is off
+    assert calls == ["vrs-standing-data.adsb.lol/routes/AK/AKJ1572.json", "vrs-standing-data.adsb.lol/routes/ZZ/ZZZ999.json"]
+
+
+def test_route_adsbdb_fallback_only_when_enabled(monkeypatch):
+    from backend import routes
+
+    def handler(req):
+        if req.url.host == "api.adsbdb.com":
+            return httpx.Response(200, json=ADSBDB_BODY)
+        return httpx.Response(404)
+
+    monkeypatch.setattr(routes, "USE_ADSBDB", True)
+    cache = routes.RouteCache()
+    cache._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    route, err = run(cache.lookup("UAE568"))
+    assert err is None and route["source"] == "adsbdb"
+    assert [x["iata"] for x in route["stops"]] == ["DXB", "BLR"]
+
+
+def test_pick_leg_multi_stop_and_reversed():
+    from backend import routes
+    r = routes.parse_vrs(vrs_body("AXB2882", [("VEIM", "IMF"), ("VEGT", "GAU"), ("VOBL", "BLR")]))
+    leg = routes.pick_leg(r, "arrival")
+    assert (leg["origin"]["iata"], leg["destination"]["iata"]) == ("GAU", "BLR") and routes.plausible(leg, "arrival")
+    thru = routes.parse_vrs(vrs_body("IGO9", [("VOHS", "HYD"), ("VOBL", "BLR"), ("VOCI", "COK")]))
+    assert routes.pick_leg(thru, "departure")["destination"]["iata"] == "COK"
+    assert routes.pick_leg(thru, "arrival")["origin"]["iata"] == "HYD"
+    rev = routes.parse_vrs(vrs_body("AXB1894", [("VOCI", "COK"), ("VOBL", "BLR")]))
+    assert routes.plausible(routes.pick_leg(rev, "departure"), "departure") is False  # stale, flagged
+    away = routes.parse_vrs(vrs_body("IGO2456", [("VOHS", "HYD"), ("VIDP", "DEL")]))
+    leg = routes.pick_leg(away, "arrival")
+    assert leg["origin"]["iata"] == "HYD" and routes.plausible(leg, "arrival") is False
+    assert leg["origin"]["country"] == "India"
+    for bad in (None, [], {"_airports": "x"}, {"_airports": [{"icao": "VOBL"}]}, {"_airports": [{"iata": "X"}, {}]}):
+        assert routes.parse_vrs(bad) is None
+
+
+def test_extra_feeds_merge_seconds_clock_and_backoff():
+    now = time.time()
+    fi = {"now": now, "aircraft": [
+        {"hex": "800b61", "flight": "AXB2963 ", "lat": 13.25, "lon": 77.60, "alt_baro": 11000, "gs": 290.0,
+         "track": 231.0, "seen_pos": 0.5, "category": "A3"},
+        {"hex": "800c00", "flight": "AKJ1572 ", "lat": 13.20, "lon": 77.70, "alt_baro": "ground", "gs": 8.0,
+         "track": 90.0, "seen_pos": 0.1, "category": "A3"}]}
+    seen = []
+
+    def handler(req):
+        seen.append(dict(req.headers))
+        if req.url.host == "opendata.adsb.fi":
+            return httpx.Response(200, json=fi)
+        return httpx.Response(429, headers={"Retry-After": "45"})
+
+    fia = main.ExtraFeed("flyitaly", "FlyItalyADSB", "https://api.flyitalyadsb.com/v2/x", 10, {"X-Api-Key": "K"})
+    adsbfi = main.ExtraFeed("adsbfi", "adsb.fi", "https://opendata.adsb.fi/api/v2/x", 6)
+    feed = main.LiveFeed(live_source="adsblol", extras=[adsbfi, fia])
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    assert run(feed.poll_extra(client, adsbfi)) == main.OK
+    assert feed.available and adsbfi.count == 2
+    snap = {a["icao24"]: a for a in feed.tracker.snapshot(now=now)}
+    assert snap["800c00"]["on_ground"] and snap["800b61"]["callsign"] == "AXB2963"
+    assert run(feed.poll_extra(client, fia)) == main.LIMITED and seen[-1]["x-api-key"] == "K"
+    assert 40 < fia.backoff_until - time.time() <= 45
+    st = feed.status()["extra_sources"]
+    assert st["adsbfi"]["ok"] and not st["flyitaly"]["ok"]
 
 
 def test_route_upstream_error_is_short_cached():

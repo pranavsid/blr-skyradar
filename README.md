@@ -19,6 +19,10 @@ a single Web Service.
   The hosted Blueprint sets `LIVE_SOURCE=adsblol`. ADSB.lol also reports aircraft type,
   registration and bank angle, so the 3D model follows the real type (an Air India Express A320
   gets the A320 model, not the 737 its callsign suggests).
+- **Merged extra feeds**: [adsb.fi](https://adsb.fi) every 6 s (no key, `ADSBFI_ENABLED=0` turns
+  it off) and [FlyItalyADSB](https://flyitalyadsb.com/data/api/) every 10 s when `FLYITALYADSB_KEY`
+  is set, merged with the primary feed by transponder address so the newest report always wins.
+  More reports means less guessing between them. The HUD lists which feeds are answering.
 - **Enrichment**: rolling 40-point 3D trail per aircraft, AGL from the 915 m field elevation,
   pitch (`atan2(vertical_rate, velocity)`, clamped -6° to +15°), bank from the heading change
   between updates (coordinated-turn formula), and arrival / departure / overflight classification.
@@ -49,8 +53,10 @@ a single Web Service.
 - **HUD**: aircraft count, inferred runway flow, Live/Demo switch, filter pills, and a
   click-to-follow card (callsign, airline, model, ft AGL and MSL, knots, ft/min) with a
   "Follow plane" camera lock. Dragging the map releases the lock; Esc closes the card.
-- **Route strip** on the card: origin and destination (IATA code and city) from the free
-  [adsbdb](https://www.adsbdb.com) callsign database, with a great-circle progress bar and
+- **Route strip** on the card: origin and destination (IATA code and city) from
+  [VRS standing data](https://github.com/vradarserver/standing-data) (CC0, served by adsb.lol). For
+  multi-stop flights the leg that touches BLR is shown. [adsbdb](https://www.adsbdb.com) is an opt-in
+  second source (`ROUTES_ADSBDB=1`; its routes may not be republished without permission), with a great-circle progress bar and
   "NM to go". BLR is inferred as the destination for arrivals and the origin for departures when
   the database has no route, and a database route that contradicts what the radar sees is flagged
   as "likely stale".
@@ -236,7 +242,9 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
   [ADSB.lol](https://www.adsb.lol) (ODbL 1.0).
 - Aircraft models: [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models),
   GPL-2.0 (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
-- Routes: [adsbdb](https://www.adsbdb.com) callsign database.
+- Routes: [VRS standing data](https://github.com/vradarserver/standing-data) (CC0) via adsb.lol;
+  optionally [adsbdb](https://www.adsbdb.com).
+- Extra ADS-B: [adsb.fi](https://adsb.fi), [FlyItalyADSB](https://flyitalyadsb.com).
 - Basemap: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org),
   © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 - Airport geometry (`static/airport.json`): © OpenStreetMap contributors, ODbL 1.0.

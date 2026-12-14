@@ -243,10 +243,11 @@
     const ls = resp.live_status || {};
     const live = resp.source === 'opensky' || resp.source === 'adsblol';
     if (live) {
-      const name = resp.source === 'opensky' ? 'OpenSky' : 'ADSB.lol';
-      const auth = {oauth2: 'OAuth2', api_key: 'API key'}[ls.auth] || 'anonymous';
-      const credits = ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} requests left today` : '';
-      setSource('live', `Live ${name} ADS-B (${auth}) · updated ${new Date().toLocaleTimeString()}${credits}`);
+      const primaryOk = ls.last_success_age_s != null && ls.last_success_age_s < 75;
+      const names = primaryOk ? [resp.source === 'opensky' ? 'OpenSky' : 'ADSB.lol'] : [];
+      for (const ex of Object.values(ls.extra_sources || {})) if (ex.ok) names.push(ex.label);
+      const credits = primaryOk && ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} requests left today` : '';
+      setSource('live', `Live ADS-B: ${names.join(' + ') || 'connecting'} · updated ${new Date().toLocaleTimeString()}${credits}`);
     } else {
       setSource('demo', `Demo simulation · 09L/09R east flow · updated ${new Date().toLocaleTimeString()}`);
     }
@@ -318,7 +319,7 @@
   }
 
   function setAp(el, ap, unknownLabel) {
-    if (ap && ap.icao === 'VOBL') ap = {...ap, city: HOME_AP.city};  // adsbdb still says "Bangalore"
+    if (ap && ap.icao === 'VOBL') ap = {...ap, city: HOME_AP.city};  // route databases still say "Bangalore"
     el.classList.toggle('unknown', !ap);
     el.querySelector('b').textContent = ap ? (ap.iata || ap.icao) : '?';
     el.querySelector('span').textContent = ap ? (ap.city || ap.name) : unknownLabel;
@@ -404,7 +405,7 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
+    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a> · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
   const makeLighting = (p) => new LightingEffect({
