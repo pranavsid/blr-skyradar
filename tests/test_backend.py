@@ -386,3 +386,16 @@ def test_demo_types_pick_new_models():
     models = pathlib.Path(main.STATIC_DIR) / "models"
     for _, (model, _) in airlines.TYPES.items():
         assert (models / model).exists(), model
+
+
+def test_ground_heading_held_when_stopped():
+    tr = Tracker()
+    t0 = time.time() - 60
+    s = list(STATE); s[3] = s[4] = t0; s[8] = True; s[9] = 8.0; s[10] = 92.0  # taxiing east
+    tr.ingest([s], now=t0)
+    s = list(STATE); s[3] = s[4] = t0 + 15; s[8] = True; s[9] = 0.4; s[10] = 251.0  # stopped: track is noise
+    tr.ingest([s], now=t0 + 15)
+    assert tr.snapshot()[0]["track"] == 92.0
+    s = list(STATE); s[3] = s[4] = t0 + 30; s[8] = True; s[9] = 6.0; s[10] = 180.0  # moving again
+    tr.ingest([s], now=t0 + 30)
+    assert tr.snapshot()[0]["track"] == 180.0

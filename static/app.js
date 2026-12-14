@@ -46,7 +46,7 @@
     lastResponse: null,
     modelOverride: {},      // model -> 'fallback' if a .glb failed to load
     routes: new Map(),      // 'mode:callsign' -> {t, pending, data} from /api/route
-    modelsSeen: new Map(),  // 'model|livery' -> {key, painted, fetch}: a layer is only created once a plane needs it
+    modelsSeen: new Map(),  // 'model|livery' -> {key, painted, fetch, last}: a layer is only created once a plane needs it
     pendingFly: false,
     hover: null,
     tod: ['day', 'dusk', 'night'].includes(params.get('tod')) ? params.get('tod') : 'auto', // lighting override
@@ -177,6 +177,8 @@
       seen.add(a.icao24);
       const old = state.planes.get(a.icao24);
       const p = {...a, t0: a.time_position || resp.server_time};
+      // a standing or creeping aircraft's reported track is noise: keep the heading it arrived with
+      if (old && p.on_ground && (p.velocity || 0) < 3) p.track = old.track;
       if (old && old.disp) {
         const np = predict(p, t);
         const jump = distM(old.disp.lon, old.disp.lat, np.lon, np.lat);
@@ -408,9 +410,11 @@
     customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a> · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
+  const SUN_DIR = [-0.4, -0.6, -1]; // east, north, up: also casts the plane shadows
+  const MODEL_IDLE_MS = 5 * 60 * 1000; // drop a model|livery layer after this long without planes
   const makeLighting = (p) => new LightingEffect({
     ambient: new AmbientLight({color: [255, 255, 255], intensity: p.ambient}),
-    sun: new DirectionalLight({color: p.sunColor, intensity: p.sun, direction: [-0.4, -0.6, -1]}),
+    sun: new DirectionalLight({color: p.sunColor, intensity: p.sun, direction: SUN_DIR}),
     fill: new DirectionalLight({color: p.fillColor, intensity: p.fill, direction: [0.6, 0.5, -0.4]}),
   });
   const lighting = makeLighting(PAL);
@@ -427,11 +431,14 @@
   map.on('dragstart', () => { if (state.selected && state.follow) setFollow(false); });
 
   // ------------------------------------------------------------------ layer building
-  /** Grow miniatures when zoomed out (about 64 px for a 40 m jet), true scale when close. */
+  /** Grow miniatures when zoomed out (about 64 px for a 40 m jet at zoom 13.5 and below), easing to
+   * true size by zoom 16 so jets on the apron keep their real footprint next to stands and taxiways. */
   function sizeScale() {
     const zoom = map.getZoom();
     const mpp = (40075016.686 * Math.cos(map.getCenter().lat * D2R)) / (512 * 2 ** zoom);
-    return Math.min(90, Math.max(1, (64 * mpp) / 40));
+    const u = Math.min(1, Math.max(0, (16 - zoom) / 2.5));
+    const w = u * u * (3 - 2 * u); // smoothstep
+    return Math.min(90, Math.max(1, 1 + ((64 * mpp) / 40 - 1) * w));
   }
 
   /** Highest zoom at which the camera is still ~3x the plane's height above the map. */
@@ -468,6 +475,8 @@
     const layers = [];
 
     layers.push(...Scene.airportLayers(PAL, RUNWAYS, RUNWAY_WIDTH_M, now(), map.getZoom()));
+    // shadows ignore depth, so draw them straight after the ground and under everything else
+    layers.push(Scene.shadowLayer(planes, scale, z, PAL, SUN_DIR, state.frame));
     layers.push(new PathLayer({
       id: 'rings', data: AIRPORT.rings, getPath: (d) => d.path,
       getColor: PAL.ring, widthUnits: 'pixels', getWidth: 1, updateTriggers: {getColor: PAL},
@@ -511,13 +520,16 @@
         updateTriggers: {getSourcePosition: state.frame, getTargetPosition: state.frame},
       }));
       layers.push(new ScatterplotLayer({
-        id: 'shadow', data: [s], getPosition: (p) => [p.disp.lon, p.disp.lat, 0], radiusUnits: 'pixels',
+        // low planes get a silhouette shadow instead (Scene.shadowLayer)
+        id: 'shadow', data: z(s.disp.alt) > 450 ? [s] : [],
+        getPosition: (p) => [p.disp.lon, p.disp.lat, 0], radiusUnits: 'pixels',
         getRadius: 5, getFillColor: [226, 232, 240, 90], updateTriggers: {getPosition: state.frame},
       }));
     }
 
     // one ScenegraphLayer per model and livery: the .glb is fetched once, each airline gets a
-    // repainted copy of its (small) JSON, and the vertex and texture buffers stay shared
+    // repainted copy of its (small) JSON. Each layer still builds its own GPU buffers, so layers
+    // with no planes for MODEL_IDLE_MS are dropped and deck.gl frees them
     const groups = new Map();
     for (const p of planes) {
       const m = (p.model || 'a320.glb').replace('.glb', '');
@@ -527,12 +539,15 @@
       if (!groups.has(id)) groups.set(id, {key, liv, data: []});
       groups.get(id).data.push(p);
     }
+    const t = Date.now();
     for (const [id, {key, liv}] of groups) {
-      if (state.modelsSeen.has(id)) continue;
+      const seen = state.modelsSeen.get(id);
+      if (seen) { seen.last = t; continue; }
       const painted = liv.key !== 'tint';
       const fetch = painted ? (url, ctx) => loadGLTF(url, ctx).then((gltf) => Liveries.paint(gltf, liv.colors)) : undefined;
-      state.modelsSeen.set(id, {key, painted, fetch});
+      state.modelsSeen.set(id, {key, painted, fetch, last: t});
     }
+    for (const [id, m] of state.modelsSeen) if (t - m.last > MODEL_IDLE_MS) state.modelsSeen.delete(id);
     for (const [id, {key, painted, fetch}] of state.modelsSeen) {
       if (state.modelOverride[key] && key !== 'fallback') continue;
       const data = groups.has(id) ? groups.get(id).data : [];
@@ -554,7 +569,7 @@
         // pitch axis and Ry the roll axis, so true [pitch, -track, roll] maps to [roll, -track, pitch].
         getOrientation: (p) => [p.disp.roll, -p.disp.track, p.disp.pitch],
         // painted models keep their livery; the animated fallback is still tinted by airline colour
-        getColor: (p) => (painted ? [255, 255, 255, 255] : [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255]),
+        getColor: (p) => (painted ? (p.icao24 === sel ? [255, 255, 225, 255] : [255, 255, 255, 255]) : [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255]),
         onError: (err) => {
           if (key !== 'fallback' && !state.modelOverride[key]) {
             console.warn(`Model ${key}.glb failed, using fallback`, err);
@@ -617,12 +632,30 @@
     document.body.dataset.tod = name;
     $('todBtn').textContent = `Light: ${state.tod === 'auto' ? `auto (${name})` : name}`;
   }
+  /** Pull a taxiing plane onto the nearest taxiway or runway centreline (fully within 20 m,
+   * blending out by 30 m so it never jumps) and turn it to the line's heading. */
+  // returns whether the plane is (partly) on a centreline, so a jet that stops on a taxiway stays
+  // there instead of jumping back to its raw position; it lets go by distance (e.g. onto a stand)
+  function snapToCentreline(d) {
+    const sn = Scene.snapGround(d.lon, d.lat, d.track, 30);
+    if (!sn) return false;
+    const w = Math.min(1, (30 - sn.dist) / 10);
+    if (w <= 0) return false;
+    d.lon += (sn.lon - d.lon) * w;
+    d.lat += (sn.lat - d.lat) * w;
+    d.track = (d.track + angDiff(d.track, sn.track) * w + 360) % 360;
+    return true;
+  }
+
   function frame(ts) {
     state.frame++;
     const t = now();
     const planes = [];
     for (const p of state.planes.values()) {
       p.disp = displayState(p, t);
+      // only moving planes latch on, so aircraft first seen parked are never dragged off their stand
+      if (p.on_ground && ((p.velocity || 0) > 1.5 || p.snapped)) p.snapped = snapToCentreline(p.disp);
+      else p.snapped = false;
       if (visible(p) || p.icao24 === state.selected) planes.push(p);
     }
     overlay.setProps({layers: buildLayers(planes, sizeScale())});

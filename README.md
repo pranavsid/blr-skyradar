@@ -45,8 +45,8 @@ a single Web Service.
 - **3D aircraft**: deck.gl `ScenegraphLayer` with ten detailed models from Flightradar24 (A320,
   A321, 737, 787, A330, A350, 777, A380, ATR, business jet), picked from the ICAO type code when
   the feed has it, else from the airline. Painted per airline (body, belly, tail, engines,
-  winglets; see `static/liveries.js`), scaled with zoom (about 64 px at city zoom, true size near
-  the runway), and loaded lazily only when a plane needs one.
+  winglets; see `static/liveries.js`), scaled with zoom (about 64 px at city zoom, easing to true size by
+  zoom 16), and loaded lazily only when a plane needs one.
 - **60 FPS dead reckoning**: between polls, aircraft move along their track at ground speed
   (following their turn rate), and corrections blend in over about 0.7 s when new data arrives.
 - **3D trails**: deck.gl `PathLayer` with per-vertex colour by MSL altitude:
@@ -239,9 +239,16 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
   (tail = fin above the crown in the rear 30 %, belly = lower fuselage, engine = nacelle-shaped or
   nacelle-named parts, winglet = raised outer span) and gives each zone its own material
   (`<name>#<zone>`), without growing the file. The frontend fetches each .glb once and, per
-  airline, hands deck.gl a copy of the glTF JSON with those materials' `baseColorFactor` set, so
-  vertex and texture buffers are shared. Unknown carriers get a white jet with the backend's
+  airline, hands deck.gl a copy of the glTF JSON with those materials' `baseColorFactor` set. Each
+  model and livery pair still gets its own GPU buffers, so a pair with no aircraft for five
+  minutes is dropped and its memory freed. Unknown carriers get a white jet with the backend's
   airline colour on the fin.
+- **On the ground.** A standing or creeping aircraft (under 3 m/s) reports noise as its track, so
+  both the tracker and the frontend keep the heading it arrived with. Taxiing aircraft are pulled
+  onto the nearest OSM taxiway or runway centreline (fully within 20 m, blending out by 30 m, only
+  if the line runs within 40 degrees of the track) and turned to the line's heading. A jet that
+  stops on a taxiway stays on the line; one first seen parked is left where it is. Every
+  aircraft below 600 m casts a flat silhouette shadow away from the sun, fading with height.
 - **Follow camera.** MapLibre's camera height is fixed by zoom and pitch, so the follow lock
   limits zoom to keep the camera well above the aircraft (low aircraft at true scale, climb-outs
   from further out) and aims at the ground point that puts the aircraft at screen centre.

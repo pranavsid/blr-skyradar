@@ -105,7 +105,8 @@
   // ---------------------------------------------------------------- airport from OSM
   let OSM = null;
   let OSM_LIGHTS = null;
-  const ready = fetch('/airport.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; try { OSM_LIGHTS = buildLights(j); OSM = j; } catch (e) { console.warn('airport.json', e); } }).catch(() => null);
+  let GROUND = null;
+  const ready = fetch('/airport.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; try { OSM_LIGHTS = buildLights(j); GROUND = buildGround(j); OSM = j; } catch (e) { console.warn('airport.json', e); } }).catch(() => null);
 
   function along(path, stepM, cb) {
     let carry = 0;
@@ -218,8 +219,9 @@
   }
 
   // ---------------------------------------------------------------- aircraft navigation lights
-  const SPAN = {a320: 35.8, a321: 35.8, b737: 35.8, b787: 60.1, a330: 60.3, a350: 64.8, b777: 64.8, a380: 79.8, atr: 27.1, bizjet: 15.9, fallback: 34};
-  const LEN = {a320: 37.6, a321: 44.5, b737: 39.5, b787: 56.7, a330: 63.7, a350: 66.8, b777: 73.9, a380: 72.7, atr: 27.2, bizjet: 22, fallback: 37.6};
+  // measured from the normalised models (tools/paint_zones.py prints them)
+  const SPAN = {a320: 33.3, a321: 33.9, b737: 35.8, b787: 59.6, a330: 58.8, a350: 64.5, b777: 60.3, a380: 79.8, atr: 27.1, bizjet: 23.7, fallback: 34};
+  const LEN = {a320: 37.6, a321: 44.5, b737: 39.5, b787: 56.7, a330: 62.5, a350: 66.8, b777: 73.9, a380: 72.7, atr: 27.2, bizjet: 22, fallback: 37.6};
 
   function navLights(planes, scale, t, zOf, p) {
     const pts = [];
@@ -246,6 +248,99 @@
         updateTriggers: {getPosition: t, getRadius: t, getFillColor: t}}));
     }
     return L;
+  }
+
+  // ---------------------------------------------------------------- ground handling
+  // Taxiway and runway centrelines as metre segments in a 60 m grid, so a taxiing plane can be
+  // placed on the nearest line (ADS-B ground positions wander 10-20 m, enough to put a jet on grass).
+  const G0 = [77.706, 13.198];
+  const CELL = 60;
+  const toM = (lon, lat) => [(lon - G0[0]) * mLon(G0[1]), (lat - G0[1]) * mLat];
+  const toLL = (e, n) => [G0[0] + e / mLon(G0[1]), G0[1] + n / mLat];
+
+  function buildGround(j) {
+    const grid = new Map();
+    const add = (path) => {
+      for (let i = 1; i < path.length; i++) {
+        const a = toM(...path[i - 1]), b = toM(...path[i]);
+        const seg = [a[0], a[1], b[0], b[1]];
+        const [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+        const [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+        for (let cx = Math.floor((x0 - 30) / CELL); cx <= Math.floor((x1 + 30) / CELL); cx++) {
+          for (let cy = Math.floor((y0 - 30) / CELL); cy <= Math.floor((y1 + 30) / CELL); cy++) {
+            const k = `${cx},${cy}`;
+            if (!grid.has(k)) grid.set(k, []);
+            grid.get(k).push(seg);
+          }
+        }
+      }
+    };
+    for (const t of j.taxiways || []) add(t.path);
+    for (const r of j.runways || []) add(r.path);
+    return grid;
+  }
+
+  /** Nearest centreline point within maxM whose direction is within 40 deg of the plane's track:
+   * {lon, lat, track} with the line's heading, or null (stands, grass, crossing at a junction). */
+  function snapGround(lon, lat, track, maxM = 30) {
+    if (!GROUND) return null;
+    const [e, n] = toM(lon, lat);
+    const segs = GROUND.get(`${Math.floor(e / CELL)},${Math.floor(n / CELL)}`);
+    if (!segs) return null;
+    let best = null, bd = maxM;
+    for (const [ax, ay, bx, by] of segs) {
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      if (L2 < 1e-6) continue;
+      const u = Math.max(0, Math.min(1, ((e - ax) * dx + (n - ay) * dy) / L2));
+      const px = ax + u * dx, py = ay + u * dy;
+      const d = Math.hypot(e - px, n - py);
+      if (d >= bd) continue;
+      let h = Math.atan2(dx, dy) / D2R;
+      let diff = ((h - track + 540) % 360) - 180;
+      if (Math.abs(diff) > 90) { h += 180; diff = ((h - track + 540) % 360) - 180; } // taxiing the other way
+      if (Math.abs(diff) > 40) continue;
+      bd = d;
+      best = {e: px, n: py, track: (h + 360) % 360};
+    }
+    if (!best) return null;
+    const [slon, slat] = toLL(best.e, best.n);
+    return {lon: slon, lat: slat, track: best.track, dist: bd};
+  }
+
+  /** Plan-view silhouette in metres (x right, y nose), from fuselage length and wingspan. */
+  function planform(len, span) {
+    const f = 0.052 * len, w = span / 2, t = Math.max(0.17 * span, 2.2 * f);
+    const half = [[0, 0.5], [f * 0.7 / len, 0.47], [f / len, 0.42], [f / len, 0.13], [w / len, -0.08], [w / len, -0.13],
+      [f / len, -0.04], [0.8 * f / len, -0.36], [t / len, -0.44], [t / len, -0.48], [0.3 * f / len, -0.47], [0, -0.5]]
+      .map(([x, y]) => [x * len, y * len]);
+    return half.concat(half.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+  }
+  const PLAN = {};
+
+  /** Soft silhouettes on the ground under aircraft below ~600 m, cast away from the sun and
+   * fading with height. sun is the light direction [east, north, up] the lighting effect uses. */
+  function shadowLayer(planes, scale, zOf, p, sun, t) {
+    const k = [sun[0] / -sun[2], sun[1] / -sun[2]];
+    const base = p.lights ? (p.sun < 1.5 ? 26 : 40) : 64;
+    const data = [];
+    for (const pl of planes) {
+      const agl = zOf(pl.disp.alt);
+      if (agl > 600) continue;
+      const m = (pl.model || 'a320.glb').replace('.glb', '');
+      if (!PLAN[m]) PLAN[m] = planform(LEN[m] || 37.6, SPAN[m] || 34);
+      const h = pl.disp.track * D2R, ch = Math.cos(h), sh = Math.sin(h);
+      const hgt = agl + 4 * scale; // wings and fuselage sit ~4 m up even with the wheels down
+      const de = hgt * k[0], dn = hgt * k[1];
+      const poly = PLAN[m].map(([x0, y0]) => { const x = x0 * scale, y = y0 * scale;
+        return off(pl.disp.lon, pl.disp.lat, de + x * ch + y * sh, dn - x * sh + y * ch); });
+      data.push({poly, a: Math.round(base * Math.max(0, 1 - agl / 600) ** 1.5)});
+    }
+    return new SolidPolygonLayer({
+      id: 'plane-shadows', data, getPolygon: (d) => d.poly, getFillColor: (d) => [20, 24, 32, d.a],
+      // drawn flat on the ground, under everything that follows; never hides a plane
+      parameters: {depthWriteEnabled: false, depthCompare: 'always'},
+      updateTriggers: {getPolygon: t, getFillColor: t},
+    });
   }
 
   // ---------------------------------------------------------------- cloud island
@@ -347,5 +442,5 @@
     return {draw, setPalette, set enabled(v) { enabled = v; dirty = true; }, get enabled() { return enabled; }};
   }
 
-  window.Scene = {PALETTES, timeOfDay, basemapStyle, airportLayers, navLights, createClouds, ready, get osm() { return OSM; }};
+  window.Scene = {PALETTES, timeOfDay, basemapStyle, airportLayers, navLights, shadowLayer, snapGround, createClouds, ready, get osm() { return OSM; }};
 })();
