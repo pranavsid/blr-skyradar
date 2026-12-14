@@ -31,6 +31,8 @@
     high: [6, 182, 212],   // > 4,500 m
   };
   const CAT_LABEL = {arrival: 'Arrival', departure: 'Departure', overflight: 'Overflight'};
+  // left on a stand and not heard since (backend/tracker.py park_silent) or standing on one now
+  const catOf = (p) => (p.parked ? 'parked' : p.category);
 
   // ------------------------------------------------------------------ state
   const params = new URLSearchParams(location.search);
@@ -45,6 +47,8 @@
     lastFetch: 0,
     lastResponse: null,
     modelOverride: {},      // model -> 'fallback' if a .glb failed to load
+    // built-in-code models (static/tinymodels.js) unless ?models=fr24; 'wait' until the module has loaded
+    tiny: params.get('models') === 'fr24' ? 'off' : window.TinyModels ? 'on' : 'wait',
     routes: new Map(),      // 'mode:callsign' -> {t, pending, data} from /api/route
     modelsSeen: new Map(),  // 'model|livery' -> {key, painted, fetch, last}: a layer is only created once a plane needs it
     pendingFly: false,
@@ -58,6 +62,8 @@
   // ------------------------------------------------------------------ geo helpers
   const R = 6371008.8;
   const D2R = Math.PI / 180;
+  /** lon/lat moved e, n metres. */
+  const offLL = (lon, lat, e, n) => ({lon: lon + e / (111320 * Math.cos(lat * D2R)), lat: lat + n / 110540});
   const mPerDegLat = R * D2R;
   const mPerDegLon = (lat) => R * D2R * Math.cos(lat * D2R);
   const now = () => Date.now() / 1000 + state.clockOffset;
@@ -230,13 +236,13 @@
     $('sourceDot').className = `dot ${kind}`;
     $('sourceText').textContent = text;
   }
-  function visible(p) { return state.filter === 'all' || p.category === state.filter; }
+  function visible(p) { return state.filter === 'all' || catOf(p) === state.filter; }
 
   function updateHud(resp) {
-    const counts = {all: 0, arrival: 0, departure: 0, overflight: 0};
-    for (const a of resp.aircraft) { counts.all++; counts[a.category] = (counts[a.category] || 0) + 1; }
+    const counts = {all: 0, arrival: 0, departure: 0, overflight: 0, parked: 0};
+    for (const a of resp.aircraft) { counts.all++; counts[catOf(a)] = (counts[catOf(a)] || 0) + 1; }
     document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = counts[el.dataset.count] || 0; });
-    $('count').textContent = resp.count;
+    $('count').textContent = resp.count - counts.parked; // flying or taxiing; parked ones have their own pill
     const f = resp.flow || {};
     $('flow').textContent = f.direction ? f.label : 'No runway-aligned traffic yet';
     $('modeToggle').checked = state.mode === 'demo';
@@ -277,7 +283,7 @@
     $('cCallsign').textContent = p.callsign;
     $('cAirline').textContent = p.airline + (p.airline_code ? ` · ${p.airline_code}` : '');
     $('cLivery').style.background = p.color;
-    $('cModel').textContent = `${p.model_label} · 3D model: ${p.model.replace('.glb', '').toUpperCase()}`;
+    $('cModel').textContent = `${p.model_label} · 3D model: ${p.drawnAs || p.model.replace('.glb', '').toUpperCase()}`;
     $('cAgl').textContent = `${fmt(agl * 3.28084)} ft`;
     $('cMsl').textContent = `${fmt(msl * 3.28084)} ft · ${fmt(msl)} m`;
     $('cSpd').textContent = `${fmt(p.speed_kt)} kt`;
@@ -286,7 +292,9 @@
     $('cTrk').textContent = `${fmt(d.track)}°`;
     $('cAtt').textContent = `${fmt(d.pitch, 1)}° / ${fmt(d.roll, 1)}°`;
     $('cDist').textContent = `${fmt(distM(d.lon, d.lat, VOBL.lon, VOBL.lat) / 1852, 1)} NM`;
-    $('cCat').textContent = p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
+    const since = p.parked_since ? ` since ${new Date(p.parked_since * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : '';
+    $('cCat').textContent = p.parked ? `Parked on ${p.stand}${since}${p.parked_assumed ? ' (assumed)' : ''}`
+      : p.stand ? `On ${p.stand}` : p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
     $('cMeta').textContent = `ICAO ${p.icao24.toUpperCase()}${p.registration ? ' · ' + p.registration : ''}${p.typecode ? ' · ' + p.typecode : ''}${p.squawk ? ' · SQ ' + p.squawk : ''}`;
     renderRoute(p, d);
   }
@@ -407,7 +415,7 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a> · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
+    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a> · Aircraft: <a href="https://github.com/notacp/tiny-blr" target="_blank" rel="noopener">Tiny BLR</a> (GPL-2.0+), <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
   const SUN_DIR = [-0.4, -0.6, -1]; // east, north, up: also casts the plane shadows
@@ -440,6 +448,12 @@
     const w = u * u * (3 - 2 * u); // smoothstep
     return Math.min(90, Math.max(1, 1 + ((64 * mpp) / 40 - 1) * w));
   }
+  /** Aircraft standing on stands grow far less (about 14 px for a 40 m jet, after Tiny BLR's 15 px floor):
+   * stands are 50 to 80 m apart, so full-size miniatures would pile up on the apron. */
+  function standScale(scale) {
+    const mpp = (40075016.686 * Math.cos(map.getCenter().lat * D2R)) / (512 * 2 ** map.getZoom());
+    return Math.min(scale, Math.max(1, (14 * mpp) / 40));
+  }
 
   /** Highest zoom at which the camera is still ~3x the plane's height above the map. */
   function maxFollowZoom(d) {
@@ -459,6 +473,11 @@
   /** Fetch and parse each .glb once, however many livery layers use it. Explicit loadOptions make
    * deck's default fetch load directly instead of subscribing the first caller to later reloads. */
   const gltfCache = new Map();
+  if (state.tiny === 'wait') {
+    window.addEventListener('tinymodels-ready', () => { if (state.tiny === 'wait') state.tiny = 'on'; });
+    // the module failed or is very slow: draw the bundled models instead
+    setTimeout(() => { if (state.tiny === 'wait') { state.tiny = 'off'; console.warn('tinymodels.js not loaded, using bundled models'); } }, 6000);
+  }
   const deckFetch = deck.Layer.defaultProps.fetch.value;
   function loadGLTF(url, ctx) {
     if (!gltfCache.has(url)) {
@@ -533,34 +552,53 @@
     const groups = new Map();
     for (const p of planes) {
       const m = (p.model || 'a320.glb').replace('.glb', '');
-      const key = state.modelOverride[m] || (MODELS.includes(m) ? m : 'a320');
-      const liv = key === 'fallback' ? {key: 'tint'} : Liveries.forPlane(p);
-      const id = `${key}|${liv.key}`;
-      if (!groups.has(id)) groups.set(id, {key, liv, data: []});
+      let key = state.modelOverride[m] || (MODELS.includes(m) ? m : 'a320');
+      let id, liv, kind;
+      if (state.tiny === 'on' && !state.tinyFailed && key !== 'fallback') {
+        // Tiny BLR's builder: the plane's own type in its airline's livery
+        kind = TinyModels.kindOf(p, key);
+        p.dims = [kind.L, kind.S];
+        p.drawnAs = kind.type;
+        p.noseX = kind.noseX;
+        id = `t:${kind.key}`;
+      } else {
+        if (state.tiny === 'wait') continue; // a moment while the builder loads
+        liv = key === 'fallback' ? {key: 'tint'} : Liveries.forPlane(p);
+        id = `${key}|${liv.key}`;
+        p.dims = p.drawnAs = null;
+        p.noseX = 0;
+      }
+      if (!groups.has(id)) groups.set(id, {key, liv, kind, data: []});
       groups.get(id).data.push(p);
     }
     const t = Date.now();
-    for (const [id, {key, liv}] of groups) {
+    for (const [id, {key, liv, kind}] of groups) {
       const seen = state.modelsSeen.get(id);
       if (seen) { seen.last = t; continue; }
+      if (kind) {
+        const fetch = (url, ctx) => TinyModels.url(kind).then((u) => loadGLTF(u, ctx));
+        state.modelsSeen.set(id, {key, painted: true, tiny: true, fetch, url: `/models/built/${kind.key.replace('|', '-')}.glb`, last: t});
+        continue;
+      }
       const painted = liv.key !== 'tint';
       const fetch = painted ? (url, ctx) => loadGLTF(url, ctx).then((gltf) => Liveries.paint(gltf, liv.colors)) : undefined;
       state.modelsSeen.set(id, {key, painted, fetch, last: t});
     }
     for (const [id, m] of state.modelsSeen) if (t - m.last > MODEL_IDLE_MS) state.modelsSeen.delete(id);
-    for (const [id, {key, painted, fetch}] of state.modelsSeen) {
-      if (state.modelOverride[key] && key !== 'fallback') continue;
+    for (const [id, {key, painted, fetch, tiny, url}] of state.modelsSeen) {
+      if (!tiny && state.modelOverride[key] && key !== 'fallback') continue;
       const data = groups.has(id) ? groups.get(id).data : [];
       layers.push(new ScenegraphLayer({
         id: `aircraft-${id}`,
         data,
-        scenegraph: `/models/${key}.glb`,
+        scenegraph: url || `/models/${key}.glb`,
         ...(fetch ? {fetch} : {}), // an explicit undefined would replace deck's default fetch
         visible: data.length > 0,
         pickable: true,
         autoHighlight: true,
         highlightColor: [255, 255, 255, 90],
         sizeScale: scale,
+        getScale: (p) => { const r = (p.k || scale) / scale; return [r, r, r]; },
         _lighting: 'pbr',
         _animations: key === 'fallback' ? {'*': {speed: 1}} : undefined,
         getPosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
@@ -571,6 +609,11 @@
         // painted models keep their livery; the animated fallback is still tinted by airline colour
         getColor: (p) => (painted ? (p.icao24 === sel ? [255, 255, 225, 255] : [255, 255, 255, 255]) : [...tint(p.color, p.icao24 === sel ? 0.6 : 0.42), 255]),
         onError: (err) => {
+          if (tiny) {
+            console.warn('Built model failed, using bundled models', err);
+            state.tinyFailed = true;
+            return;
+          }
           if (key !== 'fallback' && !state.modelOverride[key]) {
             console.warn(`Model ${key}.glb failed, using fallback`, err);
             state.modelOverride[key] = 'fallback';
@@ -579,7 +622,7 @@
         onDataLoad: () => $('loading').classList.add('hidden'),
         onHover: (info) => showTooltip(info),
         onClick: (info) => info.object && select(info.object.icao24),
-        updateTriggers: {getPosition: state.frame, getOrientation: state.frame, getColor: sel},
+        updateTriggers: {getPosition: state.frame, getOrientation: state.frame, getScale: state.frame, getColor: sel},
       }));
     }
 
@@ -587,7 +630,8 @@
 
     if (state.labels) {
       layers.push(new TextLayer({
-        id: 'callsigns', data: planes,
+        // parked aircraft are labelled once the stands are apart on screen
+        id: 'callsigns', data: map.getZoom() >= 15.5 ? planes : planes.filter((p) => !p.parked || p.icao24 === sel),
         getPosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
         getText: (p) => p.callsign, getSize: (p) => (p.icao24 === sel ? 13 : 11),
         getColor: PAL.planeLabel,
@@ -650,15 +694,23 @@
   function frame(ts) {
     state.frame++;
     const t = now();
-    const planes = [];
+    const planes = [], scale = sizeScale(), onStand = standScale(scale);
     for (const p of state.planes.values()) {
       p.disp = displayState(p, t);
+      // on a stand the reported point is the stop mark, where the nose wheel stops (as in Tiny BLR):
+      // models are built round the middle of the fuselage, so the body sits back from the mark
+      const standing = p.parked || (p.stand && p.on_ground && (p.velocity || 0) < 1);
+      p.k = standing ? onStand : scale;
+      if (standing && p.noseX) {
+        const b = p.noseX * p.k, h = p.disp.track * D2R;
+        p.disp = {...p.disp, ...offLL(p.disp.lon, p.disp.lat, -b * Math.sin(h), -b * Math.cos(h))};
+      }
       // only moving planes latch on, so aircraft first seen parked are never dragged off their stand
       if (p.on_ground && ((p.velocity || 0) > 1.5 || p.snapped)) p.snapped = snapToCentreline(p.disp);
       else p.snapped = false;
       if (visible(p) || p.icao24 === state.selected) planes.push(p);
     }
-    overlay.setProps({layers: buildLayers(planes, sizeScale())});
+    overlay.setProps({layers: buildLayers(planes, scale)});
     if (clouds) clouds.draw(ts);
     if (ts - lastPalCheck > 30000) { lastPalCheck = ts; applyPalette(); }
 

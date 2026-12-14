@@ -203,4 +203,44 @@ def snapshot(now: float | None = None) -> list[dict]:
         ac.last_seen = now
         ac.squawk = "7000" if ac.category == "overflight" else f"{2100 + i:04d}"
         out.append(ac.to_dict())
+    return out + parked(now)
+
+
+# Aircraft on stands: BLR is about 80 % IndiGo, Air India group and Akasa. Types as each airline flies them.
+PARKED_FLEET = [
+    ("IGO", "A20N"), ("IGO", "A21N"), ("IGO", "A20N"), ("AIC", "A20N"), ("IGO", "AT76"), ("AXB", "B38M"),
+    ("IGO", "A20N"), ("AKJ", "B38M"), ("IGO", "A21N"), ("AIC", "A21N"), ("IGO", "A20N"), ("SEJ", "B738"),
+    ("AXB", "B38M"), ("IGO", "A20N"), ("AKJ", "B38M"), ("IGO", "A21N"), ("AIC", "B788"), ("IGO", "A20N"),
+    ("UAE", "B77W"), ("SIA", "A359"), ("QTR", "B788"), ("BAW", "B77W"), ("ETD", "B789"), ("AIC", "A20N"),
+]
+WIDE = {"B77W", "A359", "B788", "B789", "A388", "A333"}
+
+
+@lru_cache(maxsize=1)
+def _demo_stands():
+    """Stands for the demo's parked aircraft: spread over the aprons, wide-bodies where neighbours are far enough apart."""
+    from .stands import load
+    import math as _m
+    all_s = load()
+    chosen = []
+    for j, (code, t) in enumerate(PARKED_FLEET):
+        gap = 75 if t in WIDE else 45
+        for s in all_s[(j * 37) % max(1, len(all_s)):] + all_s:
+            if all(_m.hypot(s.e - c.e, s.n - c.n) >= max(gap, 75 if c_t in WIDE else 45) for c, c_t in chosen):
+                chosen.append((s, t))
+                break
+    return chosen
+
+
+def parked(now: float) -> list[dict]:
+    out = []
+    for j, ((s, t), (code, _)) in enumerate(zip(_demo_stands(), PARKED_FLEET)):
+        ac = Aircraft(icao24=f"8a{j:04x}", callsign=f"{code}{(j * 389) % 2000 + 100}", origin_country="Simulated")
+        ac.typecode = t
+        ac.lon, ac.lat = s.lonlat
+        ac.alt_m = ac.geo_alt_m = ac.baro_alt_m = FIELD_ELEV_M
+        ac.track, ac.on_ground, ac.category = s.heading, True, "arrival"
+        ac.time_position = ac.last_seen = now
+        ac.stand, ac.parked_since, ac.assumed = s.ref, now - 1800 - 300 * j, False
+        out.append(ac.to_dict())
     return out

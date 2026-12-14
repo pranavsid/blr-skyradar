@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 tools/raw_models/
 .DS_Store
+data/

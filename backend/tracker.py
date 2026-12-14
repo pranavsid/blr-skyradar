@@ -1,18 +1,37 @@
 """Per-aircraft state, rolling 3D trails, and derived telemetry (AGL, pitch, bank, category)."""
 from __future__ import annotations
 
+import json
+import logging
 import math
+import pathlib
 import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import airlines
-from .geo import ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distance_m, runway_axis
+from . import airlines, stands
+from .geo import ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distance_m, runway_axis, to_enu
+
+log = logging.getLogger("tracker")
 
 TRAIL_POINTS = 40
 PRUNE_AFTER_S = 180
 GROUND_HOLD_MS = 3.0  # on the ground below this speed (m/s), the last good track is kept
 STALE_POSITION_S = 60  # hide (but keep tracking) aircraft whose last position is older than this
+
+# Parking (after Tiny BLR, src/world.mjs): ground coverage at BLR is thin and a parked aircraft usually stops
+# transmitting, so an aircraft that falls silent on the airfield, or just after touching down, is put on a stand and
+# kept there until it is heard again.
+STAND_NEAR_M = 45  # an aircraft standing this close to a stand is on it
+STAND_SNAP_M = 30  # and is drawn squared up on it from this close (a taxilane often passes ~40 m in front)
+APRON_M = 150  # a departure last heard this near a stand had not left the apron
+STAND_CLEAR_M = 30  # a stand is taken if a parked aircraft stands this close to it (neighbouring stands overlap)
+AIRFIELD_M = 4500  # silent on the ground within this of the ARP: parked
+LANDED_AGL_M = 150  # silent below this, inbound and within LANDED_M of the ARP: taken to have landed
+LANDED_M = 7000
+SEEN_PARKED_S = 16 * 3600  # seen standing on its stand: long enough for a night stop
+ASSUMED_PARKED_S = {"narrow": 3 * 3600, "wide": 6 * 3600}  # put on a stand by guess: one turnaround
+WIDE_MODELS = {"b787.glb", "a330.glb", "a350.glb", "b777.glb", "a380.glb"}
 
 # OpenSky state vector indices
 I_ICAO, I_CS, I_COUNTRY, I_TPOS, I_LAST, I_LON, I_LAT, I_BARO, I_GND, I_VEL, I_TRK, I_VR, _, I_GEO, I_SQK = range(15)
@@ -62,6 +81,10 @@ class Aircraft:
     category: str = "overflight"
     trail: deque = field(default_factory=lambda: deque(maxlen=TRAIL_POINTS))
     trail_t: deque = field(default_factory=lambda: deque(maxlen=TRAIL_POINTS))
+    stand: str | None = None  # stand ref when parked, or when heard standing on one
+    parked_since: float | None = None  # set when parked on a stand without being heard
+    parked_until: float | None = None
+    assumed: bool = False  # parked by guess (not heard stopping on its stand)
 
     # ---------- derived values ----------
     def update_attitude(self, prev_track: float | None, prev_t: float | None):
@@ -149,12 +172,135 @@ class Aircraft:
             "last_seen": self.last_seen,
             "trail": [[round(x, 6), round(y, 6), round(z, 1)] for x, y, z in self.trail],
             "trail_t": list(self.trail_t),
+            "stand": self.stand,
+            "parked": self.parked_since is not None,
+            "parked_assumed": self.assumed,
+            "parked_since": self.parked_since,
         }
+
+    PERSIST = ("icao24", "callsign", "origin_country", "typecode", "registration", "category", "stand",
+               "parked_since", "parked_until", "assumed")
+
+    def to_record(self) -> dict:
+        return {k: getattr(self, k) for k in self.PERSIST}
 
 
 class Tracker:
-    def __init__(self):
+    def __init__(self, parked_file: str | pathlib.Path | None = None, stand_list: list | None = None):
         self.aircraft: dict[str, Aircraft] = {}
+        self.parked: dict[str, Aircraft] = {}  # icao24 -> aircraft left on a stand, not heard since
+        self.stands = stands.load() if stand_list is None else stand_list
+        self.by_ref = {s.ref: s for s in self.stands}
+        self.parked_file = pathlib.Path(parked_file) if parked_file else None
+        self._saved = 0.0
+        self._dirty = False
+        self._load_parked()
+
+    # ---------- stands ----------
+    def nearest_stand(self, lon: float, lat: float, max_m: float = STAND_NEAR_M):
+        e, n = to_enu(lon, lat)
+        best = min(self.stands, key=lambda s: (s.e - e) ** 2 + (s.n - n) ** 2, default=None)
+        if best and math.hypot(best.e - e, best.n - n) <= max_m:
+            return best
+        return None
+
+    def _taken(self, s, skip: str | None = None) -> bool:
+        for k, a in list(self.parked.items()) + [(k, a) for k, a in self.aircraft.items() if a.stand]:
+            if k == skip or not a.stand:
+                continue
+            o = self.by_ref.get(a.stand)
+            if o and (o.ref == s.ref or math.hypot(o.e - s.e, o.n - s.n) < STAND_CLEAR_M):
+                return True
+        return False
+
+    def free_stand(self, lon: float, lat: float, skip: str | None = None):
+        e, n = to_enu(lon, lat)
+        for s in sorted(self.stands, key=lambda s: (s.e - e) ** 2 + (s.n - n) ** 2):
+            if not self._taken(s, skip):
+                return s
+        return None
+
+    def _put_on(self, ac: Aircraft, s, since: float, assumed: bool):
+        ac.stand = s.ref
+        ac.lon, ac.lat = s.lonlat
+        ac.alt_m = FIELD_ELEV_M
+        ac.track = s.heading
+        ac.velocity = ac.vertical_rate = ac.pitch = ac.roll = ac.turn_rate = 0.0
+        ac.on_ground = True
+        ac.trail.clear()
+        ac.trail_t.clear()
+        ac.parked_since = since
+        ac.assumed = assumed
+        wide = airlines.lookup(ac.callsign, ac.typecode).get("model") in WIDE_MODELS
+        ac.parked_until = since + (ASSUMED_PARKED_S["wide" if wide else "narrow"] if assumed else SEEN_PARKED_S)
+        self.parked[ac.icao24] = ac
+        self._dirty = True
+
+    def park_silent(self, now: float):
+        """Puts aircraft that fell silent on the airfield, or just after landing, on a stand."""
+        for k, a in list(self.aircraft.items()):
+            if now - a.time_position <= STALE_POSITION_S or not a.trail:
+                continue
+            if now - a.last_seen > PRUNE_AFTER_S:
+                continue  # long gone (the poller was paused): prune drops it, it is not parked now
+            dist = distance_m(a.lon, a.lat, *ARP)
+            agl = a.alt_m - FIELD_ELEV_M
+            landed = not a.on_ground and a.category == "arrival" and agl < LANDED_AGL_M and dist < LANDED_M
+            if not (a.on_ground and dist < AIRFIELD_M) and not landed:
+                continue
+            on = a.stand and self.by_ref.get(a.stand)
+            seen = bool(on) and a.on_ground and a.velocity < GROUND_HOLD_MS
+            if not seen and a.category == "departure" and not self.nearest_stand(a.lon, a.lat, APRON_M):
+                continue  # quiet while taxiing out or holding: still on its way, prune drops it
+            s = on if seen else self.free_stand(a.lon, a.lat, skip=k)
+            del self.aircraft[k]
+            if s:
+                self._put_on(a, s, a.time_position, assumed=not seen)
+
+    def evict(self, ac: Aircraft):
+        """Heard standing on a stand: whatever was thought parked on it (or beside it) is not there."""
+        s = self.by_ref.get(ac.stand)
+        for k, p in list(self.parked.items()):
+            o = self.by_ref.get(p.stand)
+            if k != ac.icao24 and o and math.hypot(o.e - s.e, o.n - s.n) < STAND_CLEAR_M:
+                del self.parked[k]
+                self._dirty = True
+
+    def _load_parked(self):
+        if not self.parked_file or not self.parked_file.exists():
+            return
+        try:
+            now = time.time()
+            records = json.loads(self.parked_file.read_text())
+            for r in records if isinstance(records, list) else []:
+                if not isinstance(r, dict) or not r.get("icao24"):
+                    continue
+                s = self.by_ref.get(r.get("stand"))
+                if not s or (r.get("parked_until") or 0) < now or self._taken(s):
+                    continue
+                ac = Aircraft(icao24=r["icao24"])
+                for k in Aircraft.PERSIST:
+                    if k in r:
+                        setattr(ac, k, r[k])
+                since, until = ac.parked_since, ac.parked_until
+                self._put_on(ac, s, since or now, ac.assumed)
+                ac.parked_until = until or ac.parked_until
+            log.info("restored %d parked aircraft", len(self.parked))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            log.warning("could not read %s: %s", self.parked_file, e)
+        self._dirty = False
+
+    def save_parked(self, now: float, force: bool = False):
+        if not self.parked_file or not self._dirty or (not force and now - self._saved < 30):
+            return
+        try:
+            self.parked_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.parked_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps([a.to_record() for a in self.parked.values()]))
+            tmp.replace(self.parked_file)
+            self._saved, self._dirty = now, False
+        except OSError as e:
+            log.warning("could not write %s: %s", self.parked_file, e)
 
     def ingest(self, states: list[list], now: float | None = None):
         now = now or time.time()
@@ -162,7 +308,15 @@ class Tracker:
             if s[I_LON] is None or s[I_LAT] is None:
                 continue
             icao = s[I_ICAO]
-            ac = self.aircraft.get(icao) or Aircraft(icao24=icao)
+            ac = self.aircraft.get(icao)
+            if ac is None and icao in self.parked:
+                # heard again: no longer parked by guess; it may start a new flight from here
+                ac = self.parked.pop(icao)
+                ac.parked_since = ac.parked_until = None
+                ac.assumed = False
+                ac.stand = None
+                self._dirty = True
+            ac = ac or Aircraft(icao24=icao)
             tpos = float(s[I_TPOS] or s[I_LAST] or now)
             if ac.trail_t and tpos <= ac.trail_t[-1]:
                 ac.last_seen = now  # same position report polled twice; keep attitude as is
@@ -203,16 +357,42 @@ class Tracker:
             if not ac.trail_t or ac.time_position > ac.trail_t[-1]:
                 ac.trail.append((ac.lon, ac.lat, ac.alt_m))
                 ac.trail_t.append(ac.time_position)
+            # standing on a stand: say which, and clear whatever was thought parked there. Within the snap
+            # distance and all but stopped, not merely near: a taxilane passes ~40 m in front of the stands
+            s = self.nearest_stand(ac.lon, ac.lat, STAND_SNAP_M) if on_ground and ac.velocity < 1.0 else None
+            ac.stand = s.ref if s else None
             self.aircraft[icao] = ac
+            if s:
+                self.evict(ac)
+        self.park_silent(now)
         self.prune(now)
+        self.save_parked(now)
 
     def prune(self, now: float):
         for k in [k for k, a in self.aircraft.items() if now - a.last_seen > PRUNE_AFTER_S]:
             del self.aircraft[k]
+        for k in [k for k, a in self.parked.items() if (a.parked_until or 0) < now]:
+            del self.parked[k]
+            self._dirty = True
 
     def snapshot(self, now: float | None = None) -> list[dict]:
         now = now or time.time()
-        return [a.to_dict() for a in self.aircraft.values() if now - a.time_position <= STALE_POSITION_S]
+        out = []
+        for a in self.aircraft.values():
+            if now - a.time_position > STALE_POSITION_S:
+                continue
+            d = a.to_dict()
+            s = a.stand and self.by_ref.get(a.stand)
+            if s and a.velocity < 1.0 and distance_m(a.lon, a.lat, *s.lonlat) <= STAND_SNAP_M:
+                # standing on its stand: drawn squared up on it, nose in
+                d["lon"], d["lat"] = (round(v, 6) for v in s.lonlat)
+                d["track"] = s.heading
+            out.append(d)
+        for a in self.parked.values():
+            d = a.to_dict()
+            d["time_position"] = d["last_seen"] = now  # standing still: always current
+            out.append(d)
+        return out
 
 
 def runway_flow(aircraft: list[dict]) -> dict:

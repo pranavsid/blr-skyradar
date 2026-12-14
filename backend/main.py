@@ -51,6 +51,7 @@ ADSBFI_ENABLED = os.getenv("ADSBFI_ENABLED", "1") != "0"
 ADSBFI_POLL_INTERVAL_S = float(os.getenv("ADSBFI_POLL_INTERVAL_S", "6"))
 FLYITALYADSB_KEY = os.getenv("FLYITALYADSB_KEY") or None
 FLYITALY_POLL_INTERVAL_S = max(10.0, float(os.getenv("FLYITALY_POLL_INTERVAL_S", "10")))
+PARKED_FILE = os.getenv("PARKED_FILE") or str(Path(__file__).resolve().parent.parent / "data" / "parked.json")
 OPENSKY_RETRY_S = float(os.getenv("OPENSKY_RETRY_S", "1800"))  # re-try a blocked OpenSky after this
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=6.0)  # blocked hosts time out on connect; fail fast
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -140,7 +141,8 @@ class LiveFeed:
             live_source = "auto"
         self.live_source = live_source
         self.adsblol_key = adsblol_key
-        self.tracker = Tracker()
+        # parked aircraft survive a restart (a free Render instance forgets them when it sleeps)
+        self.tracker = Tracker(parked_file=PARKED_FILE)
         self.tokens = TokenManager(os.getenv("OPENSKY_CLIENT_ID"), os.getenv("OPENSKY_CLIENT_SECRET"))
         self.source = "adsblol" if live_source == "adsblol" else "opensky"  # source of the latest data
         self.last_success = 0.0
@@ -379,6 +381,7 @@ async def lifespan(app: FastAPI):
     yield
     for t in tasks:
         t.cancel()
+    feed.tracker.save_parked(time.time(), force=True)  # keep the last 30 s of parking across a restart
 
 
 app = FastAPI(title="BLR 3D Flight Radar", lifespan=lifespan)

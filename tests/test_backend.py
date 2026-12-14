@@ -110,8 +110,12 @@ def test_trail_buffer_bank_and_prune():
 
 def test_demo_snapshot():
     from backend import demo
-    s = demo.snapshot()
-    assert 10 <= len(s) <= 12
+    s = demo.snapshot(1_700_000_000.0)  # fixed time: the always-on-final A380 is in view
+    flying = [a for a in s if not a["parked"]]
+    parked = [a for a in s if a["parked"]]
+    assert 10 <= len(flying) <= 12
+    assert len(parked) == len(demo.PARKED_FLEET) and all(a["stand"] for a in parked)
+    assert len({a["stand"] for a in parked}) == len(parked)
     cats = {a["category"] for a in s}
     assert {"arrival", "departure", "overflight"} <= cats
     assert any(a["model"] == "a380.glb" for a in s)
@@ -399,3 +403,67 @@ def test_ground_heading_held_when_stopped():
     s = list(STATE); s[3] = s[4] = t0 + 30; s[8] = True; s[9] = 6.0; s[10] = 180.0  # moving again
     tr.ingest([s], now=t0 + 30)
     assert tr.snapshot()[0]["track"] == 180.0
+
+
+# ---------- parked aircraft on stands ----------
+from backend.stands import Stand  # noqa: E402
+from backend.geo import from_enu  # noqa: E402
+
+STANDS = [Stand("1", 0.0, 0.0, 180.0), Stand("2", 0.0, 80.0, 180.0), Stand("3", 200.0, 0.0, 90.0)]
+
+
+def ground_state(icao, e, n, t, vel=0.0, cs="IGO123"):
+    lon, lat = from_enu(e, n)
+    return [icao, cs, "India", t, t, lon, lat, None, True, vel, 0.0, 0.0, None, None, "1000", False, 0]
+
+
+def test_silent_on_stand_is_parked_and_heard_again_unparks():
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    tr.ingest([ground_state("aaa001", 5, 5, t0)], now=t0)
+    assert tr.aircraft["aaa001"].stand == "1"
+    tr.ingest([], now=t0 + 120)  # fell silent
+    assert "aaa001" not in tr.aircraft and tr.parked["aaa001"].stand == "1"
+    p = tr.snapshot(now=t0 + 120)[0]
+    assert p["parked"] and not p["parked_assumed"] and p["track"] == 180.0
+    assert tr.parked["aaa001"].parked_until == t0 + 16 * 3600  # from when it was last heard
+    tr.ingest([ground_state("aaa001", 5, 30, t0 + 200, vel=8.0)], now=t0 + 200)  # heard taxiing out
+    assert "aaa001" not in tr.parked and tr.aircraft["aaa001"].stand is None
+    assert not tr.snapshot(now=t0 + 200)[0]["parked"]
+
+
+def test_silent_taxiing_is_assumed_parked_on_nearest_free_stand():
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    tr.ingest([ground_state("aaa001", 5, 5, t0)], now=t0)
+    tr.ingest([ground_state("bbb002", 10, 10, t0, vel=8.0)], now=t0)  # taxiing near stand 1
+    tr.ingest([], now=t0 + 120)
+    assert tr.parked["aaa001"].stand == "1"
+    b = tr.parked["bbb002"]
+    assert b.stand == "2" and b.assumed and b.parked_until == t0 + 3 * 3600
+    tr.prune(t0 + 3 * 3600 + 1)
+    assert "bbb002" not in tr.parked and "aaa001" in tr.parked
+
+
+def test_heard_on_stand_evicts_parked():
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    tr.ingest([ground_state("aaa001", 0, 0, t0)], now=t0)
+    tr.ingest([], now=t0 + 120)
+    assert "aaa001" in tr.parked
+    tr.ingest([ground_state("ccc003", 3, -4, t0 + 130)], now=t0 + 130)  # another aircraft heard on stand 1
+    assert "aaa001" not in tr.parked and tr.aircraft["ccc003"].stand == "1"
+
+
+def test_parked_survives_restart(tmp_path):
+    f = tmp_path / "parked.json"
+    now = time.time()
+    tr = Tracker(parked_file=f, stand_list=STANDS)
+    tr.ingest([ground_state("aaa001", 200, 2, now - 120)], now=now - 120)
+    tr.ingest([], now=now)
+    tr.save_parked(now, force=True)
+    assert f.exists()
+    tr2 = Tracker(parked_file=f, stand_list=STANDS)
+    a = tr2.parked["aaa001"]
+    assert a.stand == "3" and a.track == 90.0 and a.parked_until == tr.parked["aaa001"].parked_until
+    assert a.parked_since == tr.parked["aaa001"].parked_since and a.callsign == "IGO123"

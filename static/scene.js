@@ -228,10 +228,12 @@
     const beacon = (t % 1.0) < 0.12;
     const strobe = (t % 1.3) < 0.06 || ((t % 1.3) > 0.16 && (t % 1.3) < 0.22);
     for (const pl of planes) {
+      if (pl.parked) continue; // shut down on its stand
       const m = (pl.model || 'a320.glb').replace('.glb', '');
-      const span = (SPAN[m] || 34) * scale, len = (LEN[m] || 37) * scale;
+      const sc = pl.k || scale;
+      const span = (pl.dims ? pl.dims[1] : SPAN[m] || 34) * sc, len = (pl.dims ? pl.dims[0] : LEN[m] || 37) * sc;
       const h = pl.disp.track * D2R, ch = Math.cos(h), sh = Math.sin(h);
-      const at = (x, y, zz) => { const [lon, lat] = off(pl.disp.lon, pl.disp.lat, x * ch + y * sh, -x * sh + y * ch); return [lon, lat, zOf(pl.disp.alt) + zz * scale]; };
+      const at = (x, y, zz) => { const [lon, lat] = off(pl.disp.lon, pl.disp.lat, x * ch + y * sh, -x * sh + y * ch); return [lon, lat, zOf(pl.disp.alt) + zz * sc]; };
       const wy = -0.08 * len;
       pts.push({pos: at(-span / 2, wy, 4), c: [255, 64, 64, 255]});
       pts.push({pos: at(span / 2, wy, 4), c: [64, 255, 130, 255]});
@@ -326,19 +328,20 @@
     for (const pl of planes) {
       const agl = zOf(pl.disp.alt);
       if (agl > 600) continue;
-      const m = (pl.model || 'a320.glb').replace('.glb', '');
-      if (!PLAN[m]) PLAN[m] = planform(LEN[m] || 37.6, SPAN[m] || 34);
+      const m = pl.dims ? `${pl.dims[0].toFixed(1)}x${pl.dims[1].toFixed(1)}` : (pl.model || 'a320.glb').replace('.glb', '');
+      if (!PLAN[m]) PLAN[m] = pl.dims ? planform(pl.dims[0], pl.dims[1]) : planform(LEN[m] || 37.6, SPAN[m] || 34);
       const h = pl.disp.track * D2R, ch = Math.cos(h), sh = Math.sin(h);
-      const hgt = agl + 4 * scale; // wings and fuselage sit ~4 m up even with the wheels down
+      const sc = pl.k || scale;
+      const hgt = agl + 4 * sc; // wings and fuselage sit ~4 m up even with the wheels down
       const de = hgt * k[0], dn = hgt * k[1];
-      const poly = PLAN[m].map(([x0, y0]) => { const x = x0 * scale, y = y0 * scale;
+      const poly = PLAN[m].map(([x0, y0]) => { const x = x0 * sc, y = y0 * sc;
         return off(pl.disp.lon, pl.disp.lat, de + x * ch + y * sh, dn - x * sh + y * ch); });
       data.push({poly, a: Math.round(base * Math.max(0, 1 - agl / 600) ** 1.5)});
     }
     return new SolidPolygonLayer({
       id: 'plane-shadows', data, getPolygon: (d) => d.poly, getFillColor: (d) => [20, 24, 32, d.a],
-      // drawn flat on the ground, under everything that follows; never hides a plane
-      parameters: {depthWriteEnabled: false, depthCompare: 'always'},
+      // drawn flat on the ground (pulled just above it), behind buildings, and never hides a plane
+      parameters: {depthWriteEnabled: false, depthCompare: 'less-equal', depthBias: -4, depthBiasSlopeScale: -4},
       updateTriggers: {getPolygon: t, getFillColor: t},
     });
   }

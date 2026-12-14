@@ -42,11 +42,24 @@ a single Web Service.
   approach), taxiway lights appear when zoomed in, and the aircraft nav lights, beacon and
   strobes glow. The "Light" button cycles auto / day / dusk / night (`?tod=night` forces one);
   the "Clouds" button or `?clouds=off` hides the cloud ring.
-- **3D aircraft**: deck.gl `ScenegraphLayer` with ten detailed models from Flightradar24 (A320,
-  A321, 737, 787, A330, A350, 777, A380, ATR, business jet), picked from the ICAO type code when
-  the feed has it, else from the airline. Painted per airline (body, belly, tail, engines,
-  winglets; see `static/liveries.js`), scaled with zoom (about 64 px at city zoom, easing to true size by
-  zoom 16), and loaded lazily only when a plane needs one.
+- **3D aircraft**: built in the browser by [Tiny BLR](https://github.com/notacp/tiny-blr)'s
+  aircraft builder (`static/tinyblr/`, vendored unmodified): 23 airframes traced from the
+  manufacturers' airport-planning drawings, each in its airline's paint (IndiGo, Air India, Akasa,
+  Air India Express, Emirates and others; unknown airlines fly white with their colour on the tail).
+  `static/tinymodels.js` turns each type and airline into a glTF once and deck.gl's
+  `ScenegraphLayer` draws it. Flying aircraft are scaled with zoom (about 64 px at city zoom, easing
+  to true size by zoom 16). `?models=fr24` switches back to the ten Flightradar24 models painted by
+  `static/liveries.js`, which are also the fallback if the builder fails to load.
+- **Parked aircraft**: an aircraft heard standing on a stand (within 45 m of one of the 194 OSM
+  stands, under 3 m/s) is drawn squared up on it, nose wheel on the stop mark and nose in. When it
+  then goes quiet (most do: transponders are switched off at the gate) it stays drawn there for up
+  to 16 h, or until it is heard again or another aircraft is heard on that stand. An arrival that
+  goes quiet on the airfield or in the last 150 m of its approach is put on the nearest free stand
+  for one turnaround (3 h, widebodies 6 h), marked "assumed" on its card. Parked aircraft are kept
+  in `PARKED_FILE` (default `data/parked.json`) across restarts (on Render's free plan the disk is
+  wiped when the service sleeps, so the apron starts empty after a cold start), drawn small (about 14 px) when
+  zoomed out so the apron does not pile up, and counted under the "On stand" pill. The rules follow
+  Tiny BLR's `src/world.mjs`.
 - **60 FPS dead reckoning**: between polls, aircraft move along their track at ground speed
   (following their turn rate), and corrections blend in over about 0.7 s when new data arrives.
 - **3D trails**: deck.gl `PathLayer` with per-vertex colour by MSL altitude:
@@ -69,13 +82,16 @@ backend/
   main.py        FastAPI app: OpenSky / ADSB.lol poller, failover, OAuth2, 429 backoff, /api/traffic
   adsblol.py     ADSB.lol client: converts its records to OpenSky-style state vectors
   tracker.py     per-aircraft state, 40-point trails, AGL / pitch / bank / category, runway flow
-  demo.py        deterministic 12-flight VOBL simulator
+  demo.py        deterministic 12-flight VOBL simulator, plus 24 aircraft parked on stands
+  stands.py      the stands from static/airport.json, each with the heading a parked aircraft faces
   airlines.py    callsign prefix -> airline, livery colour; ICAO type -> 3D model
   routes.py      adsbdb callsign -> route lookup with caching, dedup and an upstream budget
   geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
   scene.js       diorama layer: palettes, basemap style, airport, runway lights, nav lights, clouds
+  tinymodels.js  Tiny BLR's aircraft builder -> in-memory glTF per type and airline
+  tinyblr/       vendored from github.com/notacp/tiny-blr (GPL-2.0-or-later, see tinyblr/LICENSE, NOTICE)
   liveries.js    airline code -> zone colours (body, belly, tail, engine, winglet)
   airport.json   VOBL aprons, taxiways, terminals, buildings, jet bridges, stands (from OSM)
   models/        a320, a321, b737, b787, a330, a350, b777, a380, atr, bizjet .glb (+ fallback.glb),
@@ -259,7 +275,10 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
 
 - ADS-B data: [The OpenSky Network](https://opensky-network.org) (follow their terms of use) and
   [ADSB.lol](https://www.adsb.lol) (ODbL 1.0).
-- Aircraft models: [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models),
+- Aircraft models and liveries: built by the aircraft builder of
+  [Tiny BLR](https://github.com/notacp/tiny-blr) by notacp, GPL-2.0-or-later, vendored in
+  `static/tinyblr/` (with three.js, MIT). The parking rules follow its `src/world.mjs`.
+- Alternative models (`?models=fr24`): [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models),
   GPL-2.0 (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
 - Routes: [VRS standing data](https://github.com/vradarserver/standing-data) (CC0) via adsb.lol;
   optionally [adsbdb](https://www.adsbdb.com).
