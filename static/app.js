@@ -15,7 +15,9 @@
   const VOBL = {lon: 77.706, lat: 13.198};
   const FIELD_ELEV_M = 915;
   const POLL_MS = 15000;
-  const INITIAL_VIEW = {center: [VOBL.lon, VOBL.lat], zoom: 11.5, pitch: 52, bearing: -15};
+  // diorama framing: the cloud island fills the view, runways run corner to corner
+  const INITIAL_VIEW = {center: [VOBL.lon, VOBL.lat - 0.002], zoom: 13.15, pitch: 45, bearing: -32};
+  const ISLAND_RADIUS_M = 3900;
   const RUNWAYS = [
     {name: '09L/27R', w: [77.6861, 13.2072], e: [77.7230, 13.2068], ends: ['09L', '27R']},
     {name: '09R/27L', w: [77.6900, 13.1897], e: [77.7269, 13.1894], ends: ['09R', '27L']},
@@ -47,7 +49,11 @@
     modelsSeen: new Set(),  // models are ~1-2 MB each, so a layer is only created once a plane needs it
     pendingFly: false,
     hover: null,
+    tod: ['day', 'dusk', 'night'].includes(params.get('tod')) ? params.get('tod') : 'auto', // lighting override
+    clouds: params.get('clouds') !== 'off',
   };
+  const palName = () => (state.tod === 'auto' ? Scene.timeOfDay() : state.tod);
+  let PAL = Scene.PALETTES[palName()];
 
   // ------------------------------------------------------------------ geo helpers
   const R = 6371008.8;
@@ -389,7 +395,7 @@
   // ------------------------------------------------------------------ map
   const map = new maplibregl.Map({
     container: 'map',
-    style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    style: Scene.basemapStyle(PAL),
     ...INITIAL_VIEW,
     maxPitch: 80,
     antialias: true,
@@ -398,14 +404,15 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
+    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL) · Aircraft models: <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
-  const lighting = new LightingEffect({
-    ambient: new AmbientLight({color: [255, 255, 255], intensity: 3.0}),
-    sun: new DirectionalLight({color: [255, 246, 235], intensity: 3.2, direction: [-0.4, -0.6, -1]}),
-    fill: new DirectionalLight({color: [200, 215, 255], intensity: 1.6, direction: [0.6, 0.5, -0.4]}),
+  const makeLighting = (p) => new LightingEffect({
+    ambient: new AmbientLight({color: [255, 255, 255], intensity: p.ambient}),
+    sun: new DirectionalLight({color: p.sunColor, intensity: p.sun, direction: [-0.4, -0.6, -1]}),
+    fill: new DirectionalLight({color: p.fillColor, intensity: p.fill, direction: [0.6, 0.5, -0.4]}),
   });
+  const lighting = makeLighting(PAL);
 
   const overlay = new MapboxOverlay({
     interleaved: false,
@@ -446,28 +453,23 @@
     const active = state.activeEnds || new Set();
     const layers = [];
 
+    layers.push(...Scene.airportLayers(PAL, RUNWAYS, RUNWAY_WIDTH_M, now(), map.getZoom()));
     layers.push(new PathLayer({
       id: 'rings', data: AIRPORT.rings, getPath: (d) => d.path,
-      getColor: [148, 163, 184, 45], widthUnits: 'pixels', getWidth: 1,
+      getColor: PAL.ring, widthUnits: 'pixels', getWidth: 1, updateTriggers: {getColor: PAL},
     }));
     layers.push(new PathLayer({
       id: 'ils', data: AIRPORT.ils, getPath: (d) => d.path,
-      getColor: (d) => (active.has(d.end) ? [125, 211, 252, 220] : [148, 163, 184, 90]),
+      getColor: (d) => (active.has(d.end) ? PAL.ilsActive : PAL.ils),
       widthUnits: 'pixels', getWidth: (d) => (active.has(d.end) ? 2 : 1.2),
       getDashArray: [6, 5], dashJustified: true, extensions: [new PathStyleExtension({dash: true})],
-      updateTriggers: {getColor: [...active].join(), getWidth: [...active].join()},
-    }));
-    layers.push(new GeoJsonLayer({
-      id: 'runways', data: AIRPORT.geojson, stroked: true, filled: true,
-      getFillColor: [82, 82, 91, 255], getLineColor: (f) => (f.properties.kind === 'runway' ? [212, 212, 216, 230] : [250, 250, 250, 240]),
-      lineWidthUnits: 'pixels', getLineWidth: (f) => (f.properties.kind === 'threshold' ? 3 : f.properties.kind === 'runway' ? 1.5 : 1),
-      lineWidthMinPixels: 1,
+      updateTriggers: {getColor: [[...active].join(), PAL], getWidth: [...active].join()},
     }));
     layers.push(new TextLayer({
       id: 'airport-labels', data: AIRPORT.labels, getPosition: (d) => d.pos, getText: (d) => d.text,
-      getSize: (d) => (d.ring ? 10 : 12), getColor: (d) => (d.ring ? [148, 163, 184, 140] : active.has(d.text) ? [125, 211, 252, 255] : [228, 228, 231, 220]),
+      getSize: (d) => (d.ring ? 10 : 12), getColor: (d) => (d.ring ? PAL.ring.slice(0, 3).concat(150) : active.has(d.text) ? PAL.ilsActive : PAL.rwyLabel),
       fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 600, billboard: true,
-      updateTriggers: {getColor: [...active].join()},
+      updateTriggers: {getColor: [[...active].join(), PAL]},
     }));
 
     // 3D trails, coloured per vertex by MSL altitude band
@@ -475,10 +477,13 @@
       id: 'trails', data: planes.filter((p) => p.trail.length > 0),
       getPath: (p) => [...p.trail.map((q) => [q[0], q[1], z(q[2])]), [p.disp.lon, p.disp.lat, z(p.disp.alt)]],
       getColor: (p) => {
-        const a = !sel ? 200 : p.icao24 === sel ? 255 : 70;
-        return [...p.trail.map((q) => [...bandColor(q[2]), a]), [...bandColor(p.disp.alt), a]];
+        // diorama look: thin trails that fade out towards their oldest point
+        const top = !sel ? 170 : p.icao24 === sel ? 255 : 50;
+        const n = p.trail.length;
+        const fade = (i) => Math.round(top * (0.12 + 0.88 * (i / n)));
+        return [...p.trail.map((q, i) => [...bandColor(q[2]), fade(i)]), [...bandColor(p.disp.alt), top]];
       },
-      getWidth: (p) => (p.icao24 === sel ? 5 : 2.5),
+      getWidth: (p) => (p.icao24 === sel ? 4 : 1.6),
       widthUnits: 'pixels', billboard: true, jointRounded: true, capRounded: true,
       updateTriggers: {getPath: state.frame, getColor: [state.frame, sel], getWidth: sel},
     }));
@@ -538,15 +543,18 @@
       }));
     }
 
+    layers.push(...Scene.navLights(planes, scale, now(), z, PAL));
+
     if (state.labels) {
       layers.push(new TextLayer({
         id: 'callsigns', data: planes,
         getPosition: (p) => [p.disp.lon, p.disp.lat, z(p.disp.alt)],
         getText: (p) => p.callsign, getSize: (p) => (p.icao24 === sel ? 13 : 11),
-        getColor: (p) => (p.icao24 === sel ? [255, 255, 255, 255] : [226, 232, 240, 200]),
-        getPixelOffset: [0, -26], fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 600,
-        outlineWidth: 3, outlineColor: [5, 7, 12, 220], fontSettings: {sdf: true},
-        updateTriggers: {getPosition: state.frame, getSize: sel, getColor: sel},
+        getColor: PAL.planeLabel,
+        // italic tags, like hand-lettered labels on a model ("italic 600" becomes part of the canvas font)
+        getPixelOffset: [0, -24], fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontWeight: 'italic 600',
+        outlineWidth: 3, outlineColor: PAL.planeHalo, fontSettings: {sdf: true},
+        updateTriggers: {getPosition: state.frame, getSize: sel},
       }));
     }
     return layers;
@@ -569,6 +577,21 @@
   // ------------------------------------------------------------------ 60 FPS loop
   state.frame = 0;
   let lastCard = 0;
+  let lastPalCheck = 0;
+  let clouds = null;
+  let palShown = palName();
+  /** Switch basemap, airport, lights and clouds to the palette for the time of day (or the override). */
+  function applyPalette(force = false, restyle = true) {
+    const name = palName();
+    if (!force && name === palShown) return;
+    palShown = name;
+    PAL = Scene.PALETTES[name];
+    if (restyle) map.setStyle(Scene.basemapStyle(PAL));
+    overlay.setProps({effects: [makeLighting(PAL)]});
+    if (clouds) clouds.setPalette(PAL);
+    document.body.dataset.tod = name;
+    $('todBtn').textContent = `Light: ${state.tod === 'auto' ? `auto (${name})` : name}`;
+  }
   function frame(ts) {
     state.frame++;
     const t = now();
@@ -578,6 +601,8 @@
       if (visible(p) || p.icao24 === state.selected) planes.push(p);
     }
     overlay.setProps({layers: buildLayers(planes, sizeScale())});
+    if (clouds) clouds.draw(ts);
+    if (ts - lastPalCheck > 30000) { lastPalCheck = ts; applyPalette(); }
 
     const s = state.selected && state.planes.get(state.selected);
     if (s && s.disp && state.follow && !state.pendingFly && !map.isZooming() && !map.isRotating()) {
@@ -626,30 +651,26 @@
     e.target.textContent = `Labels: ${state.labels ? 'on' : 'off'}`;
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') deselect(); });
+  $('todBtn').addEventListener('click', () => {
+    const order = ['auto', 'day', 'dusk', 'night'];
+    state.tod = order[(order.indexOf(state.tod) + 1) % order.length];
+    applyPalette(true);
+  });
+  $('toggleClouds').addEventListener('click', (e) => {
+    state.clouds = !state.clouds;
+    if (clouds) clouds.enabled = state.clouds;
+    e.target.textContent = `Clouds: ${state.clouds ? 'on' : 'off'}`;
+  });
 
   // expose a tiny debug handle (used by the automated smoke test)
   window.__radar = {state, map, select};
 
-  // Lift Carto Dark Matter from near-black to a dark slate grey. Kept dark on purpose:
-  // the green / amber / cyan trails and white runways need the contrast.
-  const BASEMAP_TINT = {
-    land: '#2a2f36',     // background, landcover, landuse, parks
-    water: '#1a2129',    // lakes stay darker than land so they still read
-    building: '#373d46',
-  };
-  function tintBasemap() {
-    const set = (id, prop, val) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, val); };
-    set('background', 'background-color', BASEMAP_TINT.land);
-    for (const id of ['landcover', 'landuse', 'park_national_park', 'park_nature_reserve']) {
-      set(id, 'fill-color', BASEMAP_TINT.land);
-    }
-    set('water', 'fill-color', BASEMAP_TINT.water);
-    set('building-top', 'fill-color', BASEMAP_TINT.building);
-    set('building-top', 'fill-outline-color', BASEMAP_TINT.land);
-  }
-
   map.on('load', () => {
-    tintBasemap();
+    clouds = Scene.createClouds(map, [VOBL.lon, VOBL.lat], ISLAND_RADIUS_M);
+    clouds.setPalette(PAL);
+    clouds.enabled = state.clouds;
+    $('toggleClouds').textContent = `Clouds: ${state.clouds ? 'on' : 'off'}`;
+    applyPalette(true, false); // the map was created with this style already
     schedulePolling();
     requestAnimationFrame(frame);
   });

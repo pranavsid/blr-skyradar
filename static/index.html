@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+<!-- data-tod on <body> (day | dusk | night) is set by app.js -->
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -66,6 +67,8 @@
     <div class="legend-actions">
       <button class="ghost" id="resetView">Reset view</button>
       <button class="ghost" id="toggleLabels">Labels: on</button>
+      <button class="ghost" id="toggleClouds">Clouds: on</button>
+      <button class="ghost" id="todBtn">Light: auto</button>
     </div>
   </section>
 
@@ -113,6 +116,7 @@
   <div id="tooltip" class="hidden"></div>
   <div id="loading" class="glass">Loading 3D aircraft…</div>
 
+  <script src="/scene.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

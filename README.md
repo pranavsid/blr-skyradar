@@ -27,8 +27,17 @@ a single Web Service.
 - **Demo mode**: 12 simulated flights in an east-flow (09L/09R) configuration, including an
   Emirates A380 that is always on final for 09R. Activates automatically when OpenSky is
   unreachable or rate-limited, or on demand with `?mode=demo`.
-- **3D map**: MapLibre GL with Carto Dark Matter, 52° pitch, both runways with 15 km extended
-  centrelines (the active arrival ends highlight), and 10 km range rings.
+- **Diorama look** (inspired by [Tiny SFO](https://tinysfo.com)): a custom warm basemap on
+  [OpenFreeMap](https://openfreemap.org) vector tiles, the airport drawn from baked OpenStreetMap
+  data (aprons, taxiways with yellow centrelines, extruded terminals and buildings, jet bridges,
+  the tower), runways with piano keys, aiming points and touchdown zones, and a drifting cloud
+  ring that frames the field as an "island". Both runways keep their 15 km extended centrelines
+  (the active arrival ends highlight) and 10 km range rings.
+- **Time of day**: day, dusk and night palettes follow IST automatically. At dusk and night the
+  runway edge, threshold, end and approach lights switch on (with a running strobe on the
+  approach), taxiway lights appear when zoomed in, and the aircraft nav lights, beacon and
+  strobes glow. The "Light" button cycles auto / day / dusk / night (`?tod=night` forces one);
+  the "Clouds" button or `?clouds=off` hides the cloud ring.
 - **3D aircraft**: deck.gl `ScenegraphLayer` with ten detailed models from Flightradar24 (A320,
   A321, 737, 787, A330, A350, 777, A380, ATR, business jet), picked from the ICAO type code when
   the feed has it, else from the airline. Tinted with the airline livery, scaled with zoom (about
@@ -59,11 +68,15 @@ backend/
   geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
+  scene.js       diorama layer: palettes, basemap style, airport, runway lights, nav lights, clouds
+  airport.json   VOBL aprons, taxiways, terminals, buildings, jet bridges, stands (from OSM)
   models/        a320, a321, b737, b787, a330, a350, b777, a380, atr, bizjet .glb (+ fallback.glb),
                  see ATTRIBUTION.md
 tools/prepare_models.py   downloads and normalises the .glb models (already done; output committed).
                           Needs Node (npx) for gltf-pipeline and gltf-transform; run with
                           `uv run --with numpy --with pillow python tools/prepare_models.py [slot ...]`
+tools/fetch_airport.py    rebuilds static/airport.json from the Overpass API
+                          (`python3 tools/fetch_airport.py`, or `--from-file raw.json`)
 tests/test_backend.py     offline tests (OAuth, 429, fallback, trails, demo, API)
 render.yaml, requirements.txt
 ```
@@ -224,5 +237,9 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
 - Aircraft models: [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models),
   GPL-2.0 (modified: see `static/models/ATTRIBUTION.md`). Fallback: Cesium_Air from CesiumJS.
 - Routes: [adsbdb](https://www.adsbdb.com) callsign database.
-- Basemap: © [CARTO](https://carto.com/attributions), © OpenStreetMap contributors.
+- Basemap: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org),
+  © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- Airport geometry (`static/airport.json`): © OpenStreetMap contributors, ODbL 1.0.
+- Visual style inspired by [Tiny SFO](https://tinysfo.com) by Eliot Hertenstein. No code or
+  artwork from it is used.
 - Runway coordinates are approximate and for visualisation only. Not for navigation.
