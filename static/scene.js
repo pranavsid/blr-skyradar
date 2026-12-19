@@ -22,7 +22,7 @@
       land: '#ddd5c2', grass: '#c3cba3', wood: '#a9b88f', resid: '#d6cdb8', water: '#86b4c9', waterLine: '#79a7bd',
       road: '#f6f1e6', roadMajor: '#fffaf0', casing: '#c1b7a3', rail: '#a89e8c', building: '#cfc6b4', label: '#5b5348', halo: '#f4efe4',
       apron: '#cdc4b4', taxiway: '#8e939b', taxiLine: '#e0b12f', runway: '#5c6169', mark: '#ffffff',
-      terminal: '#ece7dd', airBuilding: '#d9d2c4', jet: '#b8bcc2', tower: '#e9e5de',
+      terminal: '#ddd6c9', airBuilding: '#d2c9b8', jet: '#b8bcc2', tower: '#e9e5de',
       ils: [100, 116, 139, 120], ilsActive: [37, 99, 235, 230], ring: [91, 83, 72, 60], rwyLabel: [70, 64, 56, 230],
       cloud: '#f5f7fa', cloudShade: '#d6dde6', cloudAlpha: 0.94,
       planeLabel: [40, 44, 52, 255], planeHalo: [255, 255, 255, 230],
@@ -63,7 +63,7 @@
     const line = (id, filter, color, w, extra = {}) => ({
       id, type: 'line', source: 'omt', 'source-layer': 'transportation', filter,
       layout: {'line-cap': 'round', 'line-join': 'round'},
-      paint: {'line-color': color, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 9, w[0], 13, w[1], 16, w[2]], ...extra},
+      paint: {'line-color': color, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 9, w[0], 13, w[1], 16, w[2], 18, w[3] ?? w[2] * 2, 20, w[4] ?? w[2] * 6], ...extra},
     });
     const major = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false];
     const minor = ['match', ['get', 'class'], ['secondary', 'tertiary', 'minor', 'service'], true, false];
@@ -86,9 +86,9 @@
           filter: ['==', ['get', 'class'], 'aerodrome'], paint: {'fill-color': p.grass, 'fill-opacity': 0.55}},
         {id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: {'fill-color': p.water}},
         {id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: {'line-color': p.waterLine, 'line-width': 1.2}},
-        line('road-minor', minor, p.road, [0.4, 1.4, 6]),
-        line('road-major-casing', major, p.casing, [1.6, 4.5, 16]),
-        line('road-major', major, p.roadMajor, [1, 3, 12]),
+        line('road-minor', minor, p.road, [0.4, 1.4, 6, 11, 38]),
+        line('road-major-casing', major, p.casing, [1.6, 4.5, 16, 30, 96]),
+        line('road-major', major, p.roadMajor, [1, 3, 12, 25, 84]),
         line('rail', ['==', ['get', 'class'], 'rail'], p.rail, [0.6, 1.2, 2.5], {'line-dasharray': [3, 2]}),
         {id: 'building', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
           paint: {'fill-extrusion-color': p.building, 'fill-extrusion-opacity': 0.85,
@@ -187,10 +187,18 @@
       extensions: [new PathStyleExtension({dash: true})]}));
 
     if (OSM) {
+      // toy-like blocks: matte, a clear split between roof, sunny and shady walls, and an ink line on every edge
+      // (drawn only from zoom 15, where the edges are far enough apart to read as outlines)
+      // diffuse is solved per palette so a sunlit roof lands just under white instead of clipping (day light is strong)
+      const amb = 0.18, toon = {ambient: amb, diffuse: Math.max(0.12, Math.min(0.55, (0.95 - amb * p.ambient) / (p.sun * 0.8 + p.fill * 0.45))),
+        shininess: 0, specularColor: [0, 0, 0]};
+      const edges = zoom >= 15, ink = (c) => hex(c).slice(0, 3).map((v) => Math.round(v * (p.lights ? 0.42 : 0.38))).concat(edges ? Math.round(255 * Math.min(1, (zoom - 15) / 1.2)) : 0);
       L.push(new PolygonLayer({id: 'osm-buildings', data: OSM.buildings, getPolygon: (d) => d.poly, extruded: true,
-        getElevation: (d) => d.h, getFillColor: hex(p.airBuilding), stroked: false, material: {ambient: 0.28, diffuse: 0.42, shininess: 6, specularColor: [40, 40, 40]}}));
+        getElevation: (d) => d.h, getFillColor: hex(p.airBuilding), stroked: false, material: toon,
+        wireframe: edges, getLineColor: ink(p.airBuilding), updateTriggers: {getLineColor: [p.airBuilding, Math.round(zoom * 10)]}}));
       L.push(new PolygonLayer({id: 'osm-terminals', data: OSM.terminals, getPolygon: (d) => d.poly, extruded: true,
-        getElevation: (d) => d.h, getFillColor: hex(p.terminal), stroked: false, material: {ambient: 0.3, diffuse: 0.45, shininess: 20, specularColor: [60, 60, 60]}}));
+        getElevation: (d) => d.h, getFillColor: hex(p.terminal), stroked: false, material: toon,
+        wireframe: edges, getLineColor: ink(p.terminal), updateTriggers: {getLineColor: [p.terminal, Math.round(zoom * 10)]}}));
       L.push(new PathLayer({id: 'osm-jet-bridges', data: OSM_LIGHTS.jets, getPath: (d) => d.path, getColor: hex(p.jet),
         widthUnits: 'meters', getWidth: 3.2, widthMinPixels: 1, billboard: false}));
       if (OSM.tower) {
@@ -426,12 +434,20 @@
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, cv.width, cv.height);
       if (!pattern) return;
+      // Close in over the island the ring is out of sight, and with the camera tilted part of it falls behind the
+      // camera, where map.project() no longer gives a usable outline: the hole then misses the screen and the cloud
+      // sheet covers the whole map. So the clouds fade out between zoom 14.2 and 15 while the camera is over the island.
+      const mc = map.getCenter();
+      const de = (mc.lng - center[0]) * 111320 * Math.cos(center[1] * D2R), dn = (mc.lat - center[1]) * 111320;
+      const inside = Math.hypot(de, dn) < 0.8 * radiusM;
+      const fade = inside ? Math.min(1, Math.max(0, (15 - map.getZoom()) / 0.8)) : 1;
+      if (fade <= 0) return;
       // the texture is pinned to the ground (moves and scales with the map) and drifts slowly
       const o = map.project(center), zs = 2 ** (map.getZoom() - 12.3);
       const drift = (nowMs / 1000) * 6;
       pattern.setTransform(new DOMMatrix().translate(o.x * dprX + drift, o.y * dprY + drift * 0.4).scale(2.2 * zs * dprX)
         .rotate(-map.getBearing()));
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = alpha * fade;
       ctx.fillStyle = pattern;
       ctx.fillRect(0, 0, cv.width, cv.height);
       // soft edge: carve the hole in 12 slightly larger, faint steps
