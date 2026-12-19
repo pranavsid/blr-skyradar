@@ -87,12 +87,19 @@ backend/
   airlines.py    callsign prefix -> airline, livery colour; ICAO type -> 3D model
   routes.py      adsbdb callsign -> route lookup with caching, dedup and an upstream budget
   geo.py         VOBL geometry (runways, field elevation, bbox) and geodesy helpers
+  weather.py     VOBL METAR (aviationweather.gov) + Open-Meteo current conditions, parser, plain line
+  stats.py       landing / take-off / on-stand / off-stand events, rolling 24 h, data/stats.json
+  buses.py       BMTC Vayu Vajra (airport) bus positions around KIA
+  bmtc_routes.json  BMTC airport route ids -> names (from tools/fetch_bmtc_routes.py)
 static/
   index.html, app.js, styles.css   single-page MapLibre + deck.gl frontend
   scene.js       diorama layer: palettes, basemap style, airport, runway lights, nav lights, clouds
   tinymodels.js  Tiny BLR's aircraft builder -> in-memory glTF per type and airline
   tinyblr/       vendored from github.com/notacp/tiny-blr (GPL-2.0-or-later, see tinyblr/LICENSE, NOTICE)
   liveries.js    airline code -> zone colours (body, belly, tail, engine, winglet)
+  panel.js, panel.css  home panel: live line, weather line, stats strip, flights board, about, credits
+  weather.js     weather overlay on #wxCanvas: haze / fog veil, rain, lightning, cloud shadows
+  roads.json     simplified OSM roads around KIA for the bus layer (from tools/fetch_roads.py)
   airport.json   VOBL aprons, taxiways, terminals, buildings, jet bridges, stands (from OSM)
   models/        a320, a321, b737, b787, a330, a350, b777, a380, atr, bizjet .glb (+ fallback.glb),
                  see ATTRIBUTION.md
@@ -104,7 +111,10 @@ tools/paint_zones.py      splits each model into livery zones in place (already 
                           [--preview DIR]`; run after prepare_models.py, already-zoned files are skipped
 tools/fetch_airport.py    rebuilds static/airport.json from the Overpass API
                           (`python3 tools/fetch_airport.py`, or `--from-file raw.json`)
+tools/fetch_roads.py      rebuilds static/roads.json from the Overpass API (`python3 tools/fetch_roads.py`)
+tools/fetch_bmtc_routes.py  rebuilds backend/bmtc_routes.json from the BMTC GTFS
 tests/test_backend.py     offline tests (OAuth, 429, fallback, trails, demo, API)
+tests/test_weather_stats_buses.py  METAR parsing, stats events and taxi medians, bus filtering
 render.yaml, requirements.txt
 ```
 
@@ -232,6 +242,69 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
 
 `GET /healthz` returns poller status.
 
+`GET /api/weather?mode=live|demo&wx=FG` (`wx` forces a condition for testing: `FG`, `BR`, `+RA`,
+`TSRA`, `BKN`, ...; demo mode returns fixed pleasant weather)
+
+```jsonc
+{
+  "raw": "METAR VOBL 191400Z 08010KT 6000 FEW012 22/14 Q1020 NOSIG", "time": "2026-12-19T14:00:00Z",
+  "temp": 22, "dew": 14, "wind": {"dir": 80, "kt": 10, "gust": null},   // dir null = variable / calm
+  "vis_m": 6000, "wx": [], "cloud": ["FEW012"], "cover": 0.2, "cavok": false, "qnh": 1020,
+  "rain_mm": 0.0, "meteo": {...},                     // Open-Meteo current values
+  "sources": {"metar": {"ok": true, "age_s": 459, "error": null}, "open_meteo": {...}},
+  "line": "22°, some cloud, fresh wind from the east."
+}
+```
+
+The METAR is fetched every 10 min and Open-Meteo every 15 min, only while someone is polling
+`/api/traffic`. CAVOK, 9999, NSC / SKC / NCD, VRB and calm winds, gusts, RVR groups and trend
+groups are handled; Open-Meteo fills cloud cover, temperature and wind when the METAR lacks them.
+
+`GET /api/stats?mode=live|demo`
+
+```jsonc
+{
+  "last_hour": {"landed": 20, "took_off": 17},
+  "today": {"landed": 319, "took_off": 206, "flights_seen": 770, "widebodies": 123,
+            "airlines": [{"name": "IndiGo", "code": "IGO", "color": "#1d4ed8", "count": 240}],  // top 6
+            "types": [{"typecode": "A20N", "label": "Airbus A320neo", "count": 185}],                  // top 6
+            "busiest_hour": {"hour": 9, "movements": 36}},
+  "taxi_min": {"in_median": 8.7, "out_median": 14.2, "in_n": 370, "out_n": 239},
+  "runways": {"landing": {"end": "09R", "last_seen": "20:26", "age_s": 219}, "departing": {...}},
+  "hourly": [12, 8, ...],          // 24 movement counts by IST hour, oldest first, last = this hour
+  "hour_now": 20,
+  "records": {"highest": {"callsign": "IGO2031", "icao24": "800a31", "ft": 37008},
+              "fastest": {"callsign": "IGO2031", "icao24": "800a31", "kt": 470}},
+  "board": {"arrivals": [{"icao24": "896174", "callsign": "UAE568", "airline": "Emirates",
+                          "color": "#d97706", "typecode": "A388", "from": "Dubai",
+                          "phase": "approach", "stand": null, "time": null, "live": true}],
+            "departures": [...]},  // max 15 each, newest first; from / to only for cached routes
+  "server_time": 1797692466.2, "source": "demo"
+}
+```
+
+The tracker calls a listener after each poll; `backend/stats.py` turns state changes into events
+(touchdown, lift-off, parked on a stand, left a stand), keeps 24 h of them in `data/stats.json`
+(`STATS_FILE` to move it) and counts by IST day and hour. An arrival that goes quiet low on the
+field and is parked by the tracker counts as a landing; an aircraft first heard climbing out
+low over a runway counts as a take-off. Taxi times are the stand-to-runway and runway-to-stand
+gaps; they need a few hours of live data before they show. Demo mode returns plausible numbers
+built from the demo schedule.
+
+`GET /api/buses` (`?all=1` includes non-airport buses in the box)
+
+```jsonc
+{"time": 1797692357.0, "source_ok": true,
+ "buses": [{"id": "bus1017fe567f", "lon": 77.71371, "lat": 13.19862, "bearing": 123.0,
+            "speed_ms": null, "t": 1797692317, "route": "KIA-8H", "route_id": "BMTC:91282a0cba13",
+            "airport": true}]}
+```
+
+Positions come from BMTC's live feed via reclaim.city, every 60 s while the page is open, inside
+lon 77.66-77.76, lat 13.15-13.25. Ids are salted hashes, not registrations (they change when the
+server restarts). Fixes older than 10 min are dropped. If the feed is down the list is empty with
+`source_ok: false`, logged once.
+
 ## Implementation notes
 
 - **Altitude reference.** The basemap is flat, so the app treats the map surface as the 915 m
@@ -285,7 +358,13 @@ Only callsigns currently on the radar are looked up (400 for malformed ones). Re
 - Extra ADS-B: [adsb.fi](https://adsb.fi), [FlyItalyADSB](https://flyitalyadsb.com).
 - Basemap: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org),
   © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-- Airport geometry (`static/airport.json`): © OpenStreetMap contributors, ODbL 1.0.
+- Airport geometry (`static/airport.json`) and roads (`static/roads.json`): © OpenStreetMap
+  contributors, ODbL 1.0.
+- Weather: METAR from [aviationweather.gov](https://aviationweather.gov) (NOAA, US public
+  domain); current conditions from [Open-Meteo](https://open-meteo.com) (CC BY 4.0, attribution
+  required).
+- Buses: BMTC live positions via [reclaim.city](https://reclaim.city) (no licence stated);
+  route names from [Vonter/bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs) (ODbL).
 - Visual style inspired by [Tiny SFO](https://tinysfo.com) by Eliot Hertenstein. No code or
   artwork from it is used.
 - Runway coordinates are approximate and for visualisation only. Not for navigation.
