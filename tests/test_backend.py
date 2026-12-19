@@ -467,3 +467,16 @@ def test_parked_survives_restart(tmp_path):
     a = tr2.parked["aaa001"]
     assert a.stand == "3" and a.track == 90.0 and a.parked_until == tr.parked["aaa001"].parked_until
     assert a.parked_since == tr.parked["aaa001"].parked_since and a.callsign == "IGO123"
+
+
+def test_padded_callsign_is_cleaned_and_empty_keeps_last():
+    tr = Tracker()
+    t0 = time.time()
+    s = list(STATE); s[1] = "IGO6432 "; s[3] = s[4] = t0
+    tr.ingest([s], now=t0)
+    s = list(STATE); s[1] = "@@@@@@@@"; s[3] = s[4] = t0 + 5
+    tr.ingest([s], now=t0 + 5)
+    assert tr.snapshot()[0]["callsign"] == "IGO6432"
+    s = list(STATE); s[0] = "800abc"; s[1] = "@@@@@@@@"; s[3] = s[4] = t0 + 5
+    tr.ingest([s], now=t0 + 5)
+    assert {a["icao24"]: a["callsign"] for a in tr.snapshot()}["800abc"] == "800ABC"  # the hex stands in

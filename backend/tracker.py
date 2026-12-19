@@ -334,7 +334,11 @@ class Tracker:
                 alt = ac.alt_m  # keep last known altitude
             else:
                 alt = max(alt, FIELD_ELEV_M)  # never draw an airborne aircraft underground
-            ac.callsign = (s[I_CS] or "").strip()
+            # ADS-B's 6-bit character set pads with "@", and some feeds pass an unset callsign on as "@@@@@@@@";
+            # an empty one keeps what another feed already gave
+            cs = (s[I_CS] or "").replace("@", "").strip()
+            if cs or not ac.callsign:
+                ac.callsign = cs
             ac.origin_country = s[I_COUNTRY] or ""
             ac.lon, ac.lat = float(s[I_LON]), float(s[I_LAT])
             ac.alt_m = float(alt)
