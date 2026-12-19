@@ -142,9 +142,16 @@ function fromPack(name) {
 	const palette = v.colours.map((c) => new THREE.Color(c))
 	const g = new THREE.BufferGeometry()
 	g.setAttribute('position', new THREE.Float32BufferAttribute(v.p.map((mm) => mm / 1000), 3))
-	g.setAttribute('normal', new THREE.Float32BufferAttribute(v.n.map((h) => h / 100), 3))
+	// (A road vehicle with parts comes without normals: worked out here, its vertices already split at sharp edges.)
+	if (v.n) g.setAttribute('normal', new THREE.Float32BufferAttribute(v.n.map((h) => h / 100), 3))
 	g.setAttribute('color', new THREE.Float32BufferAttribute(v.c.flatMap((k) => [palette[k].r, palette[k].g, palette[k].b]), 3))
 	g.setIndex(v.i)
+	if (!v.n) g.computeVertexNormals()
+	// The parts the road traffic's shader moves or lights (tools/models/pack.mjs partOf), and each wheel's middle (m).
+	if (v.k) {
+		g.setAttribute('part', new THREE.Float32BufferAttribute(v.k.map((k) => k >> 4), 1))
+		g.setAttribute('hub', new THREE.Float32BufferAttribute(v.k.flatMap((k) => ((k >> 4) === 1 || (k >> 4) === 2 ? v.hubs[k & 15].map((mm) => mm / 1000) : [0, 0, 0])), 3))
+	}
 	return g
 }
 
@@ -480,8 +487,69 @@ const TAIL_ART = {
 }
 
 /**
- * Paints the fin into its box of the livery canvas (`cw` × `ch` pixels): the airline's tail colour, then its mark,
- * kept within the fin's outline.
+ * The fin's paint for the airlines whose fins are more than one colour, each drawn in the fin's own frame through
+ * `at(fx, fz)`: `fx` a share of the chord from the trailing edge (0) to the leading edge (1), `fz` of the way up.
+ * Blocks of colour as the real aircraft carry them (described from photographs; no airline's logo is drawn).
+ */
+const FIN_PAINT = {
+	// IndiGo: dark blue below and behind a line from the foot of the leading edge to the top of the trailing edge, a
+	// pale blue band along it, white above and ahead.
+	indigo(g, at, paint) {
+		const poly = (pts, colour) => {
+			g.fillStyle = colour
+			g.beginPath()
+			for (const p of pts) g.lineTo(...at(...p))
+			g.closePath()
+			g.fill()
+		}
+		poly([[-0.2, -0.1], [1.3, -0.1], [1.3, 1.2], [-0.2, 1.2]], paint.body)
+		poly([[1.12, -0.1], [-0.2, 1.02], [-0.2, -0.1]], paint.accent)
+		poly([[0.94, -0.1], [-0.2, 0.84], [-0.2, -0.1]], paint.tail)
+	},
+	// Air India: red, with a gold and then a purple band running up the fin ahead of it, and white at the foot of the
+	// leading edge: the bands of the rear fuselage carried on up.
+	airindia(g, at, paint) {
+		const band = (f0, f1, colour) => {
+			g.fillStyle = colour
+			g.beginPath()
+			for (const p of [[f0, -0.1], [f1, -0.1], [f1 - 0.5, 1.2], [f0 - 0.5, 1.2]]) g.lineTo(...at(...p))
+			g.closePath()
+			g.fill()
+		}
+		band(-1, 3, paint.tail)
+		band(0.6, 0.72, paint.accent)
+		band(0.72, 0.9, paint.accent2)
+		band(0.9, 3, paint.body)
+	},
+	// Air India Express: a pale fin under a lattice of small diamonds, an orange band up its leading edge.
+	express(g, at, paint) {
+		g.fillStyle = '#e6f1f0'
+		g.beginPath()
+		for (const p of [[-0.2, -0.1], [1.3, -0.1], [1.3, 1.2], [-0.2, 1.2]]) g.lineTo(...at(...p))
+		g.fill()
+		g.fillStyle = paint.accent
+		for (let i = 0; i < 9; i++)
+			for (let j = 0; j < 14; j++) {
+				const [x, y] = at((i + (j % 2) * 0.5) / 8, j / 13)
+				const [x1, y1] = at((i + (j % 2) * 0.5) / 8 + 0.045, j / 13 + 0.03)
+				const r = Math.hypot(x1 - x, y1 - y) * 0.6
+				g.beginPath()
+				g.moveTo(x, y - r)
+				g.lineTo(x + r * 0.7, y)
+				g.lineTo(x, y + r)
+				g.lineTo(x - r * 0.7, y)
+				g.fill()
+			}
+		g.fillStyle = paint.tail
+		g.beginPath()
+		for (const p of [[0.62, -0.1], [1.4, -0.1], [1.4, 0.75], [0.84, 0.75]]) g.lineTo(...at(...p))
+		g.fill()
+	},
+}
+
+/**
+ * Paints the fin into its box of the livery canvas (`cw` × `ch` pixels): the airline's tail colour or its fin's own
+ * scheme, then its mark, kept within the fin's outline.
  */
 function paintFin(g, paint, fin, cw, ch) {
 	const mx = ((FIN_BOX.u1 - FIN_BOX.u0) * cw) / (fin.x1 - fin.x0) // canvas px per metre along the fin
@@ -492,8 +560,23 @@ function paintFin(g, paint, fin, cw, ch) {
 		const c = fin.root.c + (fin.tip.c - fin.root.c) * fz
 		return [(FIN_BOX.u0 * cw) + (le - c * (1 - fx) - fin.x0) * mx, (FIN_BOX.v0 + (1 - fz) * (FIN_BOX.v1 - FIN_BOX.v0)) * ch]
 	}
-	g.fillStyle = paint.tail
-	g.fillRect(FIN_BOX.u0 * cw, FIN_BOX.v0 * ch, (FIN_BOX.u1 - FIN_BOX.u0) * cw, (FIN_BOX.v1 - FIN_BOX.v0) * ch)
+	g.save()
+	g.beginPath()
+	g.rect(0, FIN_BOX.v0 * ch - 4, cw / 2, ch)
+	g.clip()
+	g.fillStyle = paint.fin ?? paint.tail
+	g.fillRect(0, FIN_BOX.v0 * ch - 4, cw / 2, ch)
+	// An airline's bands across its fin (`finBands`): side by side up the fin, leaning with its leading edge.
+	for (const [i, colour] of (paint.finBands ?? []).entries()) {
+		const w = 0.5 / paint.finBands.length
+		g.fillStyle = colour
+		g.beginPath()
+		for (const p of [[0.18 + i * w, -0.1], [0.18 + (i + 1) * w, -0.1], [0.18 + (i + 1) * w - 0.12, 1.2], [0.18 + i * w - 0.12, 1.2]]) g.lineTo(...at(...p))
+		g.closePath()
+		g.fill()
+	}
+	FIN_PAINT[paint.scheme]?.(g, at, paint)
+	g.restore()
 	const art = LOGOS && TAIL_ART[paint.art]
 	if (!art) return
 	g.save()
@@ -506,115 +589,462 @@ function paintFin(g, paint, fin, cw, ch) {
 	g.restore()
 }
 
+/**
+ * The cockpit's glazing by family, as the makers' side views draw it (tools/models/details.py `nose`, and the
+ * picture pages read off under a metre grid): each pane a ring of corners [back from the nose, height above the
+ * ground] in metres on the family's `ref` type, a corner on the aircraft's centre line marked 'c'. The panes of the
+ * left side; the right side is their mirror. `mask`: a black surround round the panes (the A350's).
+ * Where a drawing shows only some panes (Boeing's general-dimension sheets leave out the windscreen), the others are
+ * set from photographs between the drawn ones and the nose's own slope.
+ */
+const GLASS = {
+	// Airbus A320 AC 2-2-0 (A320neo): windscreen, sliding window, and the rear window with its clipped corner.
+	A320: { ref: 'A20N', panes: [
+		[[1.34, 'c'], [1.82, 'c'], [2.23, 4.74], [1.88, 4.29]],
+		[[1.94, 4.3], [2.27, 4.74], [2.62, 4.74], [2.62, 4.18], [2.55, 4.18]],
+		[[2.7, 4.74], [3.13, 4.74], [3.27, 4.6], [3.27, 4.22], [3.25, 4.18], [2.7, 4.18]],
+	] },
+	// Boeing D6-58325-7 2.2.6 (737-800): the windscreen, the second window sloping down aft and the third up to a point.
+	B737: { ref: 'B738', panes: [
+		[[1.33, 'c'], [1.87, 'c'], [2.01, 3.76], [1.77, 3.35]],
+		[[1.84, 3.36], [2.05, 3.74], [2.36, 3.69], [2.22, 3.21]],
+		[[2.42, 3.69], [2.82, 3.76], [3.02, 3.56], [2.28, 3.21]],
+	] },
+	// Boeing D6-58329-2 2.2.2 (777-300ER): the two side windows as drawn, the windscreen ahead of them.
+	B777: { ref: 'B77W', panes: [
+		[[1.07, 'c'], [1.55, 'c'], [2.2, 6.72], [1.9, 6.23]],
+		[[1.96, 6.23], [2.25, 6.72], [2.54, 6.72], [2.38, 6.11], [2.13, 6.21]],
+		[[2.57, 6.13], [2.71, 6.71], [2.77, 6.73], [3.06, 6.68], [3.0, 6.18]],
+	] },
+	// Boeing D6-58327 2.2.1 (757-200): the second window as drawn; the 767 has the same glazing.
+	B757: { ref: 'B752', panes: [
+		[[0.97, 'c'], [1.46, 'c'], [2.08, 5.03], [1.8, 4.49]],
+		[[1.86, 4.49], [2.13, 5.03], [2.48, 5.0], [2.38, 4.42]],
+		[[2.53, 5.0], [2.86, 4.95], [2.95, 4.62], [2.44, 4.42]],
+	] },
+	// Boeing D6-58333 2.2.1 (787-8): four panes in all, the side one large and rounded behind.
+	B787: { ref: 'B788', panes: [
+		[[1.45, 'c'], [2.4, 'c'], [2.55, 6.15], [2.0, 5.5]],
+		[[2.3, 5.48], [2.75, 6.16], [3.25, 6.2], [3.42, 6.05], [3.45, 5.85], [3.38, 5.62], [3.0, 5.42]],
+	] },
+	// Boeing D6-58326-1 2.2.1 (747-400): on the upper deck.
+	B747: { ref: 'B744', panes: [
+		[[4.4, 'c'], [5.04, 'c'], [5.53, 7.72], [5.16, 7.29]],
+		[[5.23, 7.27], [5.61, 7.72], [5.8, 7.72], [5.79, 7.22]],
+		[[5.86, 7.72], [6.22, 7.7], [6.28, 7.38], [5.86, 7.22]],
+	] },
+	// Airbus A330 AC 2-2-0 (A330-300).
+	A330: { ref: 'A333', panes: [
+		[[1.17, 'c'], [1.66, 'c'], [1.97, 6.14], [1.99, 6.07], [1.79, 5.75], [1.73, 5.71]],
+		[[1.95, 5.74], [2.19, 6.13], [2.5, 6.13], [2.52, 5.63], [2.15, 5.61], [1.97, 5.67]],
+		[[2.63, 6.09], [2.67, 6.16], [3.02, 6.16], [3.2, 5.93], [3.21, 5.66], [3.16, 5.62], [2.66, 5.63]],
+	] },
+	// Airbus A350 AC 2-2-0 (A350-900), a picture page: six panes in a black surround.
+	A350: { ref: 'A359', mask: true, panes: [
+		[[1.95, 'c'], [2.6, 'c'], [2.75, 6.9], [2.4, 6.38]],
+		[[2.55, 6.3], [2.85, 6.88], [3.22, 6.92], [3.22, 6.15], [2.95, 6.15]],
+		[[3.3, 6.92], [3.6, 6.88], [3.8, 6.6], [3.75, 6.25], [3.45, 6.15], [3.3, 6.17]],
+	] },
+	// ATR 42 and 72, from photographs (ATR publishes no drawing): each corner [back from the nose in fuselage
+	// half-widths, degrees round from the crown]. Tall panes high on a short nose, the third a small one behind.
+	ATR: { round: true, panes: [
+		[[0.87, 0], [1.38, 0], [1.6, 36], [1.24, 60]],
+		[[1.3, 62], [1.65, 38], [2.0, 40], [2.0, 68], [1.56, 70]],
+		[[2.06, 41], [2.36, 48], [2.3, 66], [2.06, 68]],
+	] },
+}
+/** Which family's glazing a type has; any other type takes the A320's, sized by its fuselage. */
+const GLASS_OF = {
+	A318: 'A320', A319: 'A320', A19N: 'A320', A320: 'A320', A20N: 'A320', A321: 'A320', A21N: 'A320',
+	B732: 'B737', B737: 'B737', B738: 'B737', B739: 'B737', B38M: 'B737', B39M: 'B737',
+	B772: 'B777', B77L: 'B777', B77W: 'B777', B752: 'B757', B753: 'B757', B762: 'B757', B763: 'B757',
+	B788: 'B787', B789: 'B787', B78X: 'B787', B744: 'B747', B748: 'B747',
+	A332: 'A330', A333: 'A330', A339: 'A330', A343: 'A330', A306: 'A330', A359: 'A350', A35K: 'A350',
+	AT72: 'ATR', AT75: 'ATR', AT76: 'ATR', AT45: 'ATR', AT46: 'ATR',
+}
+
+/** Types whose doors and windows are a sister type's: the same fuselage, drawn in another document. */
+const DETAIL_OF = { B38M: 'B738' }
+
+/** A fuselage's section `b` metres back from the nose, from its stations [{ b, zc, ry, rz }] in order. */
+function sectionAt(stations, b) {
+	for (let i = 1; i < stations.length; i++)
+		if (b <= stations[i].b || i === stations.length - 1) {
+			const [p, q] = [stations[i - 1], stations[i]]
+			const k = clamp((b - p.b) / Math.max(q.b - p.b, 1e-6), 0, 1)
+			return { zc: p.zc + (q.zc - p.zc) * k, ry: p.ry + (q.ry - p.ry) * k, rz: p.rz + (q.rz - p.rz) * k }
+		}
+	return stations[0]
+}
+
+/**
+ * A type's cockpit panes as rings of [back from the nose in metres, angle round from the crown in radians], and
+ * whether they sit in a black surround. A pane's height in the family's drawing becomes an angle round that drawing's
+ * own fuselage, so that it lies the same way round any fuselage; on a type outside the family its distances back are
+ * scaled by the fuselages' widths.
+ */
+function glazingOf(type, R) {
+	const family = GLASS[GLASS_OF[type] ?? 'A320']
+	if (family.round) return { mask: false, panes: family.panes.map((pane) => pane.map(([q, deg]) => [q * R, deg * D])) }
+	const ref = AIRFRAMES[family.ref]
+	const stations = ref.outline.body.map(([b, top, belly, half]) => ({ b, zc: (top + belly) / 2, ry: half, rz: (top - belly) / 2 }))
+	const cabin = Math.max(...stations.map((q) => q.ry))
+	const k = GLASS_OF[type] ? 1 : R / cabin
+	return {
+		mask: !!family.mask,
+		panes: family.panes.map((pane) => pane.map(([b, z]) => {
+			const q = sectionAt(stations, b)
+			return [b * k, z === 'c' ? 0 : Math.acos(clamp((z - q.zc) / q.rz, -1, 1))]
+		})),
+	}
+}
+
+/**
+ * How an airline's fuselage is painted beyond one colour, by `paint.scheme`: each is given the painter `c` and draws
+ * blocks of colour in the side view's own terms, `c.t(share)` a distance back from the nose as a share of the length
+ * and `c.h(share)` a height as a share of the cabin's, belly (0) to crown (1). Described from photographs of the real
+ * aircraft; colours and their edges only, no airline's logo.
+ */
+const SCHEMES = {
+	// IndiGo: a dark blue belly that begins behind the radome, runs low under the cabin and sweeps up over the rear
+	// fuselage to the fin, under a pale blue band that widens as it rises.
+	// On its ATRs the nose is white and the belly's blue begins under the title.
+	indigo(c, paint, s) {
+		const dark = s.prop
+			? curve([[0.2, -0.1], [0.3, 0.17], [0.5, 0.25], [0.68, 0.33], [0.8, 0.5], [0.87, 0.8], [0.91, 1.3]])
+			: curve([[0.03, 0.02], [0.08, 0.13], [0.3, 0.2], [0.55, 0.25], [0.7, 0.33], [0.8, 0.5], [0.87, 0.8], [0.91, 1.3]])
+		const pale = s.prop
+			? curve([[0.15, -0.1], [0.27, 0.22], [0.5, 0.34], [0.66, 0.46], [0.77, 0.68], [0.83, 0.98], [0.86, 1.3]])
+			: curve([[0.03, 0.06], [0.08, 0.2], [0.3, 0.28], [0.55, 0.35], [0.68, 0.46], [0.77, 0.68], [0.83, 0.98], [0.86, 1.3]])
+		const from = c.t(s.prop ? 0.15 : 0.03)
+		c.below((b) => c.h(pale(b / c.L)), paint.accent, from)
+		c.below((b) => c.h(dark(b / c.L)), paint.belly, from)
+	},
+	// Air India: red over the tail cone behind a gold and a purple band that slant down and forward from the fin; a
+	// red flash low on the fuselage over the wing, under a gold line.
+	airindia(c, paint) {
+		c.aft(0.8, 0.775, paint.accent2)
+		c.aft(0.83, 0.805, paint.accent)
+		c.aft(0.845, 0.82, paint.tail)
+		const flash = curve([[0.36, -0.1], [0.4, 0.2], [0.47, 0.26], [0.56, 0.2], [0.64, -0.1]])
+		const line = curve([[0.345, -0.1], [0.39, 0.25], [0.47, 0.31], [0.57, 0.25], [0.655, -0.1]])
+		c.below((b) => c.h(line(b / c.L)), paint.accent, c.t(0.345), c.t(0.655))
+		c.below((b) => c.h(flash(b / c.L)), paint.tail, c.t(0.36), c.t(0.64))
+	},
+	// Air India Express: a turquoise band round the fuselage behind the rear door, the tail cone orange behind it; an
+	// orange flash low over the wing.
+	express(c, paint) {
+		c.aft(0.845, 0.835, paint.accent)
+		c.aft(0.885, 0.87, paint.tail)
+		const flash = curve([[0.36, -0.1], [0.42, 0.17], [0.52, 0.2], [0.6, 0.12], [0.66, -0.1]])
+		c.below((b) => c.h(flash(b / c.L)), paint.tail, c.t(0.36), c.t(0.66))
+	},
+	// Akasa Air: the fin's orange sweeping down and forward across the rear fuselage to the belly, a purple band ahead of it.
+	akasa(c, paint) {
+		c.aft(0.845, 0.735, paint.text)
+		c.aft(0.865, 0.765, paint.tail)
+	},
+}
+
+/** A smooth curve through `points` [[x, y], …] in order of x (level beyond its ends): y at x. */
+function curve(points) {
+	return (x) => {
+		if (x <= points[0][0]) return points[0][1]
+		for (let i = 1; i < points.length; i++)
+			if (x <= points[i][0]) {
+				const [p, q] = [points[i - 1], points[i]]
+				const k = (x - p[0]) / (q[0] - p[0])
+				// Catmull-Rom through the neighbours, so that the line bends through each point without a corner.
+				const y0 = (points[i - 2] ?? p)[1]
+				const y3 = (points[i + 1] ?? q)[1]
+				return 0.5 * (2 * p[1] + (q[1] - y0) * k + (2 * y0 - 5 * p[1] + 4 * q[1] - y3) * k * k + (3 * p[1] - y0 - 3 * q[1] + y3) * k ** 3)
+			}
+		return points.at(-1)[1]
+	}
+}
+
+/** The belly's colour where an airline has none of its own (types.js `livery`). */
+const PLAIN_BELLY = '#d9dde3'
 const liveryCache = new Map()
 /**
  * The fuselage's paint, as a texture wrapped round it: u runs from tail to nose, v round from the top (0) by the left
- * side (¼), the belly (½) and the right side (¾). Colours and the airline's name only; no airline's logo is drawn.
+ * side (¼), the belly (½) and the right side (¾). Everything is placed as a side view has it, in metres back from the
+ * nose and up from the ground, and carried onto the fuselage's own surface through its `stations` (the sections it is
+ * lofted through): the cockpit's panes, the doors and cabin windows where the maker's drawing gives them
+ * (airframes.js `detail`), the airline's blocks of colour and its name. No airline's logo is drawn.
  */
-function liveryTexture(paint, L, R, fin, cockpit, canopy = false) {
-	const key = `${paint.title ?? paint.name}|${paint.titleAt}|${paint.titleSize}|${paint.text}|${paint.tail}|${paint.body}|${paint.belly}|${paint.art}|${Math.round(L)}|${R.toFixed(1)}|${fin.x0.toFixed(1)}|${fin.z1.toFixed(1)}|${cockpit}|${canopy}`
+function liveryTexture(paint, type, s, stations, fin) {
+	const { L, R } = s
+	const key = `${type}|${JSON.stringify(paint)}|${Math.round(L * 10)}|${fin.x0.toFixed(1)}|${fin.z1.toFixed(1)}`
 	if (liveryCache.has(key)) return liveryCache.get(key)
 	const W = 2048
 	/** The fuselage's band, in canvas pixels tall. */
 	const H = 512
 	const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H / FUS_V) : Object.assign(document.createElement('canvas'), { width: W, height: H / FUS_V })
 	const g = cv.getContext('2d')
-	const ux = (x) => ((x + L / 2) / L) * W // body x in metres to canvas x
 	const pxPerM = W / L
-	const vy = (v) => v * H
+	const TAU = Math.PI * 2
+	/** Canvas x of a station `b` metres back from the nose. */
+	const X = (b) => (1 - b / L) * W
+	/** Canvas y of an angle `a` round from the crown (radians), on the left side (−1) or the right (1). */
+	const Y = (a, side) => ((side < 0 ? a : TAU - a) / TAU) * H
+	/** The angle round from the crown at which the fuselage's side is `z` metres above the ground, `b` back from the nose. */
+	const angle = (b, z) => {
+		const q = sectionAt(stations, b)
+		return Math.acos(clamp((z - q.zc) / Math.max(q.rz, 1e-3), -1, 1))
+	}
+	// The cabin: the tallest section, whose belly and crown the schemes' heights are shares between.
+	const cabin = stations.reduce((m, q) => (q.rz > m.rz ? q : m))
+	const [z0, z1] = [cabin.zc - cabin.rz, cabin.zc + cabin.rz]
+	/** A ring of side-view points [b, z] as a canvas path on one side, each edge followed along the surface. */
+	const ring = (side, pts, steps = 6) => {
+		g.beginPath()
+		pts.forEach(([b, z], i) => {
+			const [nb, nz] = pts[(i + 1) % pts.length]
+			for (let k = 0; k < steps; k++) {
+				const [qb, qz] = [b + ((nb - b) * k) / steps, z + ((nz - z) * k) / steps]
+				g.lineTo(X(qb), Y(angle(qb, qz), side))
+			}
+		})
+		g.closePath()
+	}
+	/** The same for points given as [b, angle]. */
+	const ringRound = (side, pts) => {
+		g.beginPath()
+		for (const [b, a] of pts) g.lineTo(X(b), Y(a, side))
+		g.closePath()
+	}
+	const c = {
+		L,
+		t: (share) => share * L,
+		h: (share) => z0 + share * (z1 - z0),
+		/** Colours both sides between two lines of height (functions of b; none: the crown, the keel), from b0 to b1. */
+		between(top, bottom, colour, b0 = 0, b1 = L) {
+			g.fillStyle = colour
+			const n = Math.max(8, Math.ceil((b1 - b0) / 0.15))
+			for (const side of [-1, 1]) {
+				g.beginPath()
+				for (let i = 0; i <= n; i++) {
+					const b = b0 + ((b1 - b0) * i) / n
+					g.lineTo(X(b), Y(top ? angle(b, top(b)) : 0, side))
+				}
+				for (let i = n; i >= 0; i--) {
+					const b = b0 + ((b1 - b0) * i) / n
+					g.lineTo(X(b), Y(bottom ? angle(b, bottom(b)) : Math.PI, side))
+				}
+				g.closePath()
+				g.fill()
+			}
+		},
+		below(line, colour, b0, b1) { c.between(line, undefined, colour, b0, b1) },
+		above(line, colour, b0, b1) { c.between(undefined, line, colour, b0, b1) },
+		/** Colours everything behind a straight slanted line that crosses the crown at `top` and the keel at `bottom` (shares of the length). */
+		aft(top, bottom, colour) {
+			const [bt, bb] = [top * L, bottom * L]
+			const z = (b) => z0 + ((b - bb) / (bt - bb)) * (z1 - z0)
+			if (bt > bb) {
+				c.below(z, colour, bb, bt)
+				c.between(undefined, undefined, colour, bt, L)
+			} else {
+				c.above(z, colour, bt, bb)
+				c.between(undefined, undefined, colour, bb, L)
+			}
+		},
+	}
+
 	g.fillStyle = paint.body
 	g.fillRect(0, 0, W, H)
-	// The belly, and a fine line where it meets the side.
-	if (paint.belly && paint.belly.toLowerCase() !== paint.body.toLowerCase()) {
-		g.fillStyle = paint.belly
-		g.fillRect(0, vy(0.34), W, vy(0.32))
-		g.fillStyle = paint.tail
-		g.fillRect(0, vy(0.335), W, vy(0.008))
-		g.fillRect(0, vy(0.657), W, vy(0.008))
+	if (SCHEMES[paint.scheme]) SCHEMES[paint.scheme](c, paint, s)
+	else {
+		// The belly's colour, up to `bellyAt` of the cabin's height; an airline's own belly colour (not the plain grey)
+		// meets the side along a fine line, of its `line` colour or the fin's.
+		if (paint.belly && paint.belly.toLowerCase() !== paint.body.toLowerCase()) {
+			const top = paint.bellyAt ?? 0.235
+			if (paint.belly.toLowerCase() !== PLAIN_BELLY) c.below(() => c.h(top + 0.015), paint.line ?? paint.tail)
+			c.below(() => c.h(top), paint.belly)
+		}
+		// Lines along the fuselage (`cheat`), each [height, width in metres, colour].
+		for (const [at, w, colour] of paint.cheat ?? []) c.between(() => c.h(at) + w / 2, () => c.h(at) - w / 2, colour, 0.035 * L, 0.93 * L)
+		// Colours carried across the rear fuselage (`sweeps`), each [where its front edge crosses the crown, the keel,
+		// colour], the foremost first.
+		for (const [top, bottom, colour] of paint.sweeps ?? []) c.aft(top, bottom, colour)
 	}
-	// The fin's colour sweeping forward along the top of the tail.
-	g.fillStyle = paint.tail
-	g.beginPath()
-	g.moveTo(0, 0)
-	g.lineTo(ux(-L / 2 + 0.2 * L), 0)
-	g.lineTo(0, vy(0.2))
-	g.closePath()
-	g.fill()
-	g.beginPath()
-	g.moveTo(0, H)
-	g.lineTo(ux(-L / 2 + 0.2 * L), H)
-	g.lineTo(0, vy(0.8))
-	g.closePath()
-	g.fill()
-	if (canopy) {
+
+	const a = AIRFRAMES[type] ?? {}
+	/** How far back from the nose the airline's name may begin. */
+	let titleFrom = () => 0
+	if (s.noseProp && !a.detail) {
 		// A trainer's tandem canopy: one long glazed hood over the top, framed between the two seats.
 		g.fillStyle = '#1f2833'
-		for (const [v0, v1] of [[0, 0.13], [0.87, 1]]) g.fillRect(ux(L / 2 - 0.55 * L), vy(v0), ux(L / 2 - 0.22 * L) - ux(L / 2 - 0.55 * L), vy(v1 - v0))
+		for (const [v0, v1] of [[0, 0.13], [0.87, 1]]) g.fillRect(X(0.45 * L), v0 * H, X(0.78 * L) - X(0.45 * L), (v1 - v0) * H)
 		g.fillStyle = paint.body
-		g.fillRect(ux(L / 2 - 0.39 * L), 0, Math.max(2, 0.08 * pxPerM), H)
+		g.fillRect(X(0.61 * L), 0, Math.max(2, 0.08 * pxPerM), H)
 	} else {
-		// Cabin windows and doors along each side.
-		const wv = (side) => (side < 0 ? 0.215 : 0.785)
-		const winH = vy(0.026)
-		const winW = Math.max(2, 0.26 * pxPerM)
-		g.fillStyle = '#273240'
-		for (const side of [-1, 1]) {
-			const y = vy(wv(side)) - winH / 2
-			for (let x = -L / 2 + 0.17 * L; x < L / 2 - 0.13 * L; x += 0.53) g.fillRect(ux(x), y, winW, winH)
-		}
-		g.strokeStyle = 'rgba(40,50,64,0.55)'
-		g.lineWidth = Math.max(1, 0.06 * pxPerM)
+		// Doors, each [front, back, sill, top] in the side view: the drawing's where it has them; else at the measured
+		// places (or by class) and a class size. One wholly below the windows is a hold door, on the right side only.
+		// A type with no drawing of its own here takes a sister's (DETAIL_OF), moved up or down to its own cabin.
+		const sister = AIRFRAMES[DETAIL_OF[type]]
+		const lift = sister && !a.detail ? z1 - Math.max(...sister.outline.body.map((q) => q[1])) : 0
+		const detail = a.detail ?? sister?.detail
+		const rows = (detail?.rows ?? []).map(([z, ...rest]) => [z + lift, ...rest])
+		const sill = c.h(0.4)
+		const doorH = Math.min(1.9, 0.47 * (z1 - z0))
+		const places = a.doors ?? [0.15 * L, 0.84 * L]
+		// (Kept for the title below, which starts behind the first cabin door.)
+		titleFrom = () => (doors.find((d) => d[3] - d[2] > 1.5 && d[0] < 0.3 * L)?.[1] ?? 0) + 0.35
+		const doors = detail?.doors.map(([b0, b1, d0, d1]) => [b0, b1, d0 + lift, d1 + lift]) ?? places.map((b, i) =>
+			// Two doors within two metres of each other are the exits over the wing: half the size, at the windows.
+			[places[i - 1], places[i + 1]].some((o) => Math.abs(o - b) < 2) ? [b - 0.26, b + 0.26, c.h(0.5), c.h(0.5) + 0.98] : [b - 0.43, b + 0.43, sill, sill + doorH])
+		// Cabin windows, each row [height, width, height of a window, [places]]: the drawing's, else one row at the
+		// usual pitch of 0.53 m between the first and last doors, left out where a door stands.
+		const windowZ = rows[0]?.[0] ?? c.h(0.645)
+		const cabinRows = rows.length ? rows : [[windowZ, 0.23, 0.33, (() => {
+			const main = doors.filter((d) => d[3] - d[2] > 1.5)
+			const [first, last] = [main[0] ?? doors[0], main.at(-1) ?? doors.at(-1)]
+			const out = []
+			for (let b = first[1] + 0.75; b < last[0] - 0.6; b += 0.53) if (!main.some((d) => b > d[0] - 0.35 && b < d[1] + 0.35)) out.push(b)
+			return out
+		})()]]
+		g.fillStyle = '#28323f'
 		for (const side of [-1, 1])
-			// The doors at each end and the exits over the wing: two of those on an airliner of an A320's or 737's size.
-			for (const x of [L / 2 - 0.15 * L, -L / 2 + 0.16 * L, -0.02 * L, ...(L > 35 && L < 43 ? [-0.02 * L - 0.95] : [])]) {
-				const w = (x === L / 2 - 0.15 * L || x === -L / 2 + 0.16 * L ? 0.85 : 0.5) * pxPerM
-				const y0 = vy(wv(side) + (side < 0 ? -0.035 : -0.07))
-				g.strokeRect(ux(x), y0, w, vy(0.105))
+			for (const [z, w, hgt, places] of cabinRows) {
+				// A little larger than life, so that the row still reads at map scale.
+				const [ww, hh] = [Math.max(w, 0.22) * 1.1, Math.max(hgt, 0.3) * 1.1]
+				for (const b of places) {
+					const [x0, x1] = [X(b + ww / 2), X(b - ww / 2)]
+					const [ya, yb] = [Y(angle(b, z + hh / 2), side), Y(angle(b, z - hh / 2), side)]
+					const [top, tall] = [Math.min(ya, yb), Math.abs(yb - ya)]
+					g.beginPath()
+					g.roundRect(x0, top, x1 - x0, tall, Math.min(x1 - x0, tall) * 0.4)
+					g.fill()
+				}
 			}
-		// The windscreen: panes wrapping over the top of the nose, the front ones highest and furthest forward, the side
-		// ones lower and further back, with the frames between them in the body's colour.
-		const front = cockpit !== undefined ? L / 2 - cockpit : L / 2 - 1.15 * R + 0.75
+		g.lineJoin = 'round'
+		for (const side of [-1, 1])
+			for (const [b0, b1, d0, d1] of doors) {
+				const hold = d1 < windowZ - 0.15
+				if (hold && side < 0) continue
+				g.strokeStyle = 'rgba(54,64,80,0.62)'
+				g.lineWidth = Math.max(1.4, 0.045 * pxPerM)
+				ring(side, [[b0, d0], [b0, d1], [b1, d1], [b1, d0]])
+				g.stroke()
+				if (!hold && d1 - d0 > 1.5) {
+					// A cabin door's small window.
+					const [bm, zm] = [(b0 + b1) / 2, d0 + 0.62 * (d1 - d0)]
+					g.fillStyle = '#28323f'
+					g.beginPath()
+					g.ellipse(X(bm), Y(angle(bm, zm), side), 0.09 * pxPerM, Math.abs(Y(angle(bm, zm + 0.11), side) - Y(angle(bm, zm - 0.11), side)) / 2, 0, 0, TAU)
+					g.fill()
+				}
+			}
+		// The cockpit: one dark band of glass wrapped over the nose, as it reads from the map's height, with only fine
+		// posts between its panes (a pane's outline alone left pale gaps that broke the band into dashes).
+		const glass = glazingOf(type, R)
+		const GLASS_COLOUR = '#18202b'
+		const post = Math.max(1.3, 0.03 * pxPerM)
 		for (const side of [-1, 1]) {
-			// v from near the crown (top) down to the bottom of the side windows, on this side.
-			const v = (k) => (side < 0 ? 0.01 + 0.2 * k : 0.99 - 0.2 * k)
-			const at = (k, back) => [ux(front - back - 0.6 * k), vy(v(k))]
-			g.fillStyle = '#1f2833'
-			g.beginPath()
-			for (const p of [at(0, 0), at(0, 1.3), at(1, 1.3), at(1, 0.3)]) g.lineTo(...p)
-			g.closePath()
-			g.fill()
-			g.strokeStyle = paint.body
-			g.lineWidth = Math.max(1, 0.03 * pxPerM)
-			for (const f of [0.38, 0.68]) {
+			// The band: every pane, and a line round each wide enough to close the gaps between them.
+			g.strokeStyle = g.fillStyle = glass.mask ? '#12161c' : GLASS_COLOUR
+			g.lineWidth = (glass.mask ? 0.34 : 0.11) * pxPerM
+			for (const pane of glass.panes) {
+				ringRound(side, pane)
+				g.fill()
+				g.stroke()
+			}
+			if (glass.mask) {
+				g.fillStyle = GLASS_COLOUR
+				for (const pane of glass.panes) {
+					ringRound(side, pane)
+					g.fill()
+				}
+			}
+			// A post between each pane and the next: from the middle of one pair of facing corners to the middle of the other.
+			g.strokeStyle = glass.mask ? '#0c0f14' : 'rgba(226,231,237,0.9)'
+			g.lineWidth = post
+			const at = ([b, a]) => [X(b), Y(a, side)]
+			for (let i = 1; i < glass.panes.length; i++) {
+				const [front, back] = [glass.panes[i - 1].map(at), glass.panes[i].map(at)]
+				const pairs = front.map((p) => {
+					const q = back.reduce((m, o) => (Math.hypot(o[0] - p[0], o[1] - p[1]) < Math.hypot(m[0] - p[0], m[1] - p[1]) ? o : m))
+					return { d: Math.hypot(q[0] - p[0], q[1] - p[1]), mid: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] }
+				}).sort((m, o) => m.d - o.d)
 				g.beginPath()
-				g.moveTo(...at(0, f * 1.3))
-				g.lineTo(...at(1, 0.3 + f * 1.0))
+				g.moveTo(...pairs[0].mid)
+				g.lineTo(...pairs[1].mid)
+				g.stroke()
+			}
+			// The post down the middle of the windscreen, on the crown (half of the line falls off the band's edge).
+			const middle = glass.panes[0].filter(([, a]) => a === 0).map(at)
+			if (middle.length > 1) {
+				g.lineWidth = post * 2
+				g.beginPath()
+				g.moveTo(...middle[0])
+				g.lineTo(...middle.at(-1))
 				g.stroke()
 			}
 		}
 	}
-	// The airline's name above the windows, reading from front to back on both sides.
-	// (An airline's own `title`, `titleAt` (a share of the length ahead of the middle) and `titleSize` (a share of
-	// the way round) put it where and as large as the real aircraft carries it; else the name, amidships.)
+	if (paint.flag) {
+		// India's flag, where the airline paints it: saffron, white and green, 0.6 m long, the wheel a dot.
+		const [fb, fz] = [paint.flag[0] * L, c.h(paint.flag[1])]
+		for (const side of [-1, 1]) {
+			for (const [i, colour] of ['#ff9933', '#ffffff', '#138808'].entries()) {
+				g.fillStyle = colour
+				ring(side, [[fb - 0.3, fz + 0.2 - i * 0.133], [fb + 0.3, fz + 0.2 - i * 0.133], [fb + 0.3, fz + 0.2 - (i + 1) * 0.133], [fb - 0.3, fz + 0.2 - (i + 1) * 0.133]], 2)
+				g.fill()
+			}
+			g.strokeStyle = 'rgba(54,64,80,0.5)'
+			g.lineWidth = 1
+			ring(side, [[fb - 0.3, fz + 0.2], [fb + 0.3, fz + 0.2], [fb + 0.3, fz - 0.2], [fb - 0.3, fz - 0.2]], 2)
+			g.stroke()
+			g.fillStyle = '#1a2f8a'
+			g.beginPath()
+			g.arc(X(fb), Y(angle(fb, fz), side), Math.max(1, 0.045 * pxPerM), 0, TAU)
+			g.fill()
+		}
+	}
+	// The airline's name, reading from front to back on both sides: `titleAt` its middle (a share of the length back
+	// from the nose) and `titleZ` its foot and head (shares of the cabin's height), where the real aircraft carries it;
+	// else above the windows over the forward cabin.
 	if (paint.name) {
 		const text = paint.title ?? paint.name
-		const size = vy(paint.titleSize ?? 0.12)
-		g.font = `700 ${size}px "Helvetica Neue", Arial, sans-serif`
-		g.textBaseline = 'middle'
-		g.textAlign = 'center'
-		g.fillStyle = paint.text ?? paint.tail
-		const cx = ux((paint.titleAt ?? 0.08) * L)
-		const width = Math.min(0.42 * W, g.measureText(text).width)
+		const [f0, f1] = paint.titleZ ?? [0.68, 0.92]
+		const face = (px) => `700 ${px / 0.72}px "Helvetica Neue", Arial, sans-serif`
+		// Its letters' height on the canvas, where it would stand unmoved (the fuselage is as round all along the cabin).
+		let bm = (paint.titleAt ?? 0.36) * L
+		const size = ((angle(bm, c.h(f0)) - angle(bm, c.h(f1))) / TAU) * H
+		g.font = face(size)
+		// Letters as wide for their height as the side view has them (`titleWide` times a plain bold face's).
+		const wide = ((paint.titleWide ?? 1) * pxPerM * (f1 - f0) * (z1 - z0)) / size
+		const length = Math.min(g.measureText(text).width, (0.5 * W) / wide)
+		// Moved back if it would begin on or ahead of the first door, as the real ones begin behind it.
+		bm = Math.max(bm, titleFrom() + (length * wide) / pxPerM / 2)
+		g.textBaseline = 'alphabetic'
 		for (const side of [-1, 1]) {
 			g.save()
-			g.translate(cx, vy(side < 0 ? 0.13 : 0.87))
+			// The letters' feet at the lower height on both sides.
+			g.translate(X(bm), Y(angle(bm, c.h(f0)), side))
 			// On the left side the nose is to the viewer's left and the texture is seen mirrored; on the right, upside down.
-			if (side < 0) g.scale(-1, 1)
-			else g.scale(1, -1)
-			g.fillText(text, 0, 0, width)
+			if (side < 0) g.scale(-wide, 1)
+			else g.scale(wide, -1)
+			g.font = face(size)
+			g.textAlign = 'center'
+			g.fillStyle = paint.text ?? paint.tail
+			g.fillText(text, 0, 0, length)
+			if (paint.over) {
+				// A smaller line over the name's beginning (Air India Express's "AIR INDIA"), a third of its height.
+				g.font = face(size * 0.3)
+				g.textAlign = 'left'
+				g.fillStyle = paint.overText ?? paint.text ?? paint.tail
+				g.fillText(paint.over, -length / 2, -size * 1.08)
+			}
 			g.restore()
 		}
 	}
+	// Past the band's lower edge (the crown again, at the end of the right side) the crown's first rows are repeated,
+	// so that the texture's smoothing has paint to take there, not the empty canvas: that showed as a dark line along
+	// the top of every fuselage.
+	g.drawImage(cv, 0, 0, W, 8, 0, H, W, 8)
 	paintFin(g, paint, fin, W, H / FUS_V)
 	const tex = new THREE.CanvasTexture(cv)
 	tex.colorSpace = THREE.SRGBColorSpace
@@ -846,11 +1276,13 @@ export function buildAircraft(type, cat, paint) {
 	// Traced: the top's leading edge `x` back from the nose and its chord `c`, as the side view shows them; or the whole
 	// blade, `sections` [height, out, leading edge and trailing edge back from the nose] from the wing up, curving as
 	// the drawings have it.
-	const blade = (up, lean, traced) => {
+	// `inner`: not the blade itself but a skin over its inboard face, 1.5 cm proud of it, for an airline whose winglets
+	// are another colour on the side that faces the fuselage.
+	const blade = (up, lean, traced, inner = false) => {
 		const tip = outer
 		const c = tip.c
-		/** A thin lens: leading edge at body x `x`, chord `ch`, at (y, z). */
-		const lens = (x, ch, y, z, w) => [[x, y, z], [x - 0.45 * ch, y + w, z], [x - ch, y, z], [x - 0.45 * ch, y - w, z]]
+		/** A thin lens: leading edge at body x `x`, chord `ch`, at (y, z); `w` its half thickness, outboard and inboard. */
+		const lens = (x, ch, y, z, w) => [[x, y, z], [x - 0.45 * ch, y + (inner ? -0.2 * w : w), z], [x - ch, y, z], [x - 0.45 * ch, y - w - (inner ? 0.015 : 0), z]]
 		const root = lens(tip.x - 0.1 * c, 0.9 * c, tip.y, tip.z, 0.04)
 		if (traced?.sections) return loft([root, ...traced.sections.map(([z, y, le, te]) => lens(h - le, te - le, y, z, Math.max(0.03, 0.05 * (te - le))))])
 		const top = traced ? { x: h - traced.x, c: traced.c } : { x: tip.x - 0.7 * c, c: 0.35 * c }
@@ -866,7 +1298,16 @@ export function buildAircraft(type, cat, paint) {
 		const shape = t?.sections || t?.x ? t : undefined
 		const blades = s.tip.kind === 'split' ? [blade(t ? up : up * 0.72, lean, shape), blade(-down, lean)] : [blade(up, lean, shape)]
 		// Coloured on both faces: the airline's winglet colour where it has one, else its fin's.
-		for (const wl of blades) parts.push([wl, paint.winglet ?? paint.tail], [mirrored(wl), paint.winglet ?? paint.tail])
+		// (A split tip's lower blade has its own colour where the airline's has: `wingletLow`.)
+		for (const [i, wl] of blades.entries()) {
+			const colour = (i === 1 && paint.wingletLow) || (paint.winglet ?? paint.tail)
+			parts.push([wl, colour], [mirrored(wl), colour])
+		}
+		// The upper blade's inboard face in its own colour (`wingletIn`), where the airline's differs from the outboard.
+		if (paint.wingletIn) {
+			const skin = blade(t ? up : s.tip.kind === 'split' ? up * 0.72 : up, lean, shape, true)
+			parts.push([skin, paint.wingletIn], [mirrored(skin), paint.wingletIn])
+		}
 	}
 
 	// Tailplane and fin. A turboprop's and a rear-engined jet's tailplane sits on top of the fin.
@@ -951,7 +1392,7 @@ export function buildAircraft(type, cat, paint) {
 		const g = lathe([[lipTo, r * 0.99], [x0 - 0.12 * len, r], [x0 - 0.65 * fan, r * 0.97], [x0 - fan, r * 0.8], [x0 - fan - 0.02, r * 0.58]], y, z, 18)
 		parts.push([g, paint.engine ?? '#c9d0d9'])
 		// The lip is an open ring: closed, its front face would hide the fan and spinner behind it.
-		parts.push([loft([[x0 + 0.02, r * 0.86], [x0, r * 0.95], [lipTo, r * 0.99]].map(([x, q]) => ring(x, y, z, q, q, 18)), { caps: false }), paint.engine ? COLOURS.lip : '#c9d0d9'])
+		parts.push([loft([[x0 + 0.02, r * 0.86], [x0, r * 0.95], [lipTo, r * 0.99]].map(([x, q]) => ring(x, y, z, q, q, 18)), { caps: false }), paint.lip ?? COLOURS.lip])
 		parts.push([lathe([[x0 - fan + 0.05, r * 0.58], [x0 - fan - 0.4 * (end - fan), r * 0.52], [x0 - end, r * 0.38]], y, z, 14), COLOURS.metal])
 		parts.push([lathe([[x0 - end + 0.05, r * 0.36], [x0 - end - 0.3 * r, r * 0.24], [x0 - end - 0.75 * r, 0.04]], y, z, 12), COLOURS.dark])
 		const disc = loft([ring(x0 - 0.06, y, z, r * 0.84, r * 0.84, 18), ring(x0 - 0.08, y, z, 0.01, 0.01, 18)], { caps: false })
@@ -1077,7 +1518,7 @@ export function buildAircraft(type, cat, paint) {
 
 	return {
 		shape: s, fuselage: fus, fin: finGeometry, body: merge(parts), gear: merge(gearParts), noseGear: merge(noseParts),
-		reverser: reverser.length ? merge(reverser) : undefined, panels, livery: liveryTexture(paint, L, R, finShape, s.cockpit, s.noseProp), props, lights,
+		reverser: reverser.length ? merge(reverser) : undefined, panels, livery: liveryTexture(paint, type, s, rings.map((q) => ({ b: h - q.x, zc: q.z, ry: q.ry, rz: q.rz })), finShape), props, lights,
 	}
 }
 

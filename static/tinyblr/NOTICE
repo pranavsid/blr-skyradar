@@ -51,6 +51,17 @@ Flight data, asked for while the page runs (none of it is kept in this repositor
 - adsbdb (adsbdb.com): a second source of flight routes, off by default. Its route data may not be republished
   without its owner's permission; it is not used on the public page and none of its data is in this repository.
 - Weather: Open-Meteo (https://open-meteo.com), CC BY 4.0.
+- Bus positions: BMTC's buses' positions as republished by reclaim.city
+  (https://maps.reclaim.city/bengaluru/rt/vehicle_positions.json), used as its README offers it. No licence is
+  stated for them. The server asks once a minute and keeps none of them; tools/trial/buses.mjs records them into
+  data/, which is not in this repository.
+- Bus routes: BMTC's static GTFS as published in reclaim's India_GTFS catalogue
+  (https://github.com/reclaimchennai/India_GTFS, karnataka/bengaluru/bus.zip), built from Vonter/bmtc-gtfs
+  (https://github.com/Vonter/bmtc-gtfs), under the Open Database Licence 1.0. tools/data/bmtc-routes.mjs reads which
+  routes are the Vayu Vajra airport service, and their names, into authored/bmtc-routes.json. That file is in this
+  repository: an extract of that database, offered under the Open Database Licence 1.0
+  (https://opendatacommons.org/licenses/odbl/1-0/), as the page's credit says.
+- The bus station's layout (public/shared/bus-station.js): from OpenStreetMap, as above.
 - Recorded positions in tools/fixtures/*.ndjson, used by the tests: from adsb.lol, whose data is under the Open
   Database Licence 1.0.
 

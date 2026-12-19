@@ -11,8 +11,8 @@ import { livery, AIRLINES, known } from './tinyblr/shared/types.js'
 
 /** A type to build for each of the bundled model slots, when the feed gives no type or one the builder lacks. */
 const STAND_IN = { a320: 'A320', a321: 'A321', b737: 'B738', b787: 'B788', a330: 'A333', a350: 'A359', b777: 'B77W', a380: 'A388', atr: 'AT76', bizjet: 'C68A', fallback: 'A320' }
-/** Livery texture size (px): the builder paints 2048 x 1024; half is plenty at map scale. */
-const TEX_W = 1024
+/** Livery texture size (px): the builder's full 2048 x 1024, so doors, windows and titles stay sharp up close. */
+const TEX_W = 2048
 
 const typeFor = (typecode, slot) => (typecode && known(typecode) ? typecode : STAND_IN[slot] || 'A320')
 
