@@ -16,7 +16,7 @@
 // z up, in Web Mercator units. Each instance matrix is: offset from the viewport centre (common units, worked out in
 // float64 here), heading, pitch, roll, then the metres-to-units scale times the plane's drawing scale.
 import * as THREE from './tinyblr/vendor/three.min.js'
-import { assemble, buildAircraft, buildService, buildTug, SERVICE, propeller } from './tinyblr/aircraft3d.js'
+import { assemble, buildAircraft, buildService, buildTug, SERVICE, propeller, vehicleShape } from './tinyblr/aircraft3d.js'
 import { kindOf } from './tinymodels.js'
 
 const D = Math.PI / 180
@@ -176,7 +176,20 @@ export function createFleet(gl) {
 		return { kind: p.kind, h, axis, sign: dy > 0 === up ? 1 : -1, slide: new THREE.Vector3(-p.slide, 0, 0) }
 	}
 
-	function build(k, type, paint) {
+	/** A road or apron vehicle (ground3d.js): one packed model, drawn whole. */
+	function buildVehicle(k, name) {
+		k.geometry = assemble([[vehicleShape(name), PART.fuselage]])
+		k.parts = { value: null }
+		k.fill = partsToon(k.parts)
+		k.edgeMat = partsOutline(k.parts)
+		k.vehicle = name
+		k.cap = 0
+		fit(k, 8)
+		k.ready = true
+	}
+
+	function build(k, type, paint, veh) {
+		if (veh) return buildVehicle(k, veh)
 		const a = buildAircraft(type, undefined, paint)
 		const crews = buildService(a.shape)
 		const blades = a.props.map((p) => propeller(p.r, p.n).blades.translate(p.x, p.z, -p.y))
@@ -239,6 +252,11 @@ export function createFleet(gl) {
 
 	/** The part matrices of one aircraft: gear, nose steering, reversers, panels, tug and turnaround vehicles. */
 	function pose(k, i, it) {
+		if (k.vehicle) {
+			put(k, i, PART.fuselage, I4)
+			k.data.set([it.hl ?? 0, it.fade ?? 0, it.lit ?? 0, 0], (i * ROW + ROW - 1) * 4)
+			return
+		}
 		const s = k.shape
 		put(k, i, PART.fuselage, I4)
 		put(k, i, PART.body, I4)
@@ -321,15 +339,15 @@ export function createFleet(gl) {
 		const by = new Map()
 		for (const it of items) {
 			let k = kinds.get(it.key)
-			if (!k) { k = { ready: false, last: 0 }; kinds.set(it.key, k); queue.push([k, it.type, it.paint]) }
+			if (!k) { k = { ready: false, last: 0 }; kinds.set(it.key, k); queue.push([k, it.type, it.paint, it.veh]) }
 			k.last = t0
 			if (!k.ready) continue
 			if (!by.has(k)) by.set(k, [])
 			by.get(k).push(it)
 		}
 		while (queue.length && (performance.now() - t0 < 8 || !by.size)) {
-			const [k, type, paint] = queue.shift()
-			try { build(k, type, paint) } catch (e) { console.warn('fleet3d: build failed', type, e); k.failed = true }
+			const [k, type, paint, veh] = queue.shift()
+			try { build(k, type, paint, veh) } catch (e) { console.warn('fleet3d: build failed', type, e); k.failed = true }
 			if (performance.now() - t0 > 8) break
 		}
 		for (const [, k] of kinds) if (k.ready && !by.has(k)) { k.mesh.count = k.edge.count = 0 }

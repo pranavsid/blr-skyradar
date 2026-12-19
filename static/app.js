@@ -509,7 +509,9 @@
       if (!fleet) fleet = Fleet3D.createFleet(gl);
       const vp = deckViewport();
       if (!vp) return;
-      state.fleetStats = fleet.draw(vp, state.drawn, {night: NIGHT[palShown] ?? 0, toSun: SUN_DIR.map((v) => -v)});
+      const ppmAt = (lon, lat) => pxPerM({lon, lat, alt: FIELD_ELEV_M}, vp);
+      state.vehicles = window.Ground3D && state.vehiclesOn !== false ? Ground3D.items(ppmAt, state.mode) : [];
+      state.fleetStats = fleet.draw(vp, state.drawn.concat(state.vehicles), {night: NIGHT[palShown] ?? 0, toSun: SUN_DIR.map((v) => -v)});
       if (state.drawn.length) $('loading').classList.add('hidden');
     } catch (e) {
       console.warn('fleet3d failed, using deck.gl models', e);
@@ -733,6 +735,8 @@
       hl: p.icao24 === sel ? 1 : p.icao24 === state.hover ? 0.6 : 0,
       lit: p.on_ground ? 1 : 0, gear: 1,
       ...(p.mo && {gear: p.mo.gear, steer: p.mo.steer, flaps: p.mo.flaps, spoilers: p.mo.spoilers, reverser: p.mo.reverser}),
+      // the turnaround round a parked aircraft (ground3d.js), once it is big enough on screen to see
+      ...(p.standing && window.Ground3D && kind.L * p.k * (p.ppm || 0) > 22 && Ground3D.turnaround(p, now(), kind.L)),
     };
   }
 
@@ -793,6 +797,7 @@
       // on a stand the reported point is the stop mark, where the nose wheel stops (as in Tiny BLR):
       // models are built round the middle of the fuselage, so the body sits back from the mark
       const standing = p.parked || (p.stand && p.on_ground && (p.velocity || 0) < 1);
+      p.standing = standing;
       p.k = p.ppm ? planeScale(p, standing, p.ppm) : standing ? onStand : scale;
       if (standing && p.noseX) {
         const b = p.noseX * p.k, h = p.disp.track * D2R;
