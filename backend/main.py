@@ -8,6 +8,8 @@
   wins): adsb.fi every 6 s (no key) and FlyItalyADSB every 10 s (FLYITALYADSB_KEY).
 * Keeps a rolling 40-point 3D trail per aircraft and derives AGL, pitch, bank and category.
 * Falls back to a deterministic demo simulation when live data is unavailable.
+* Airport stats (backend/stats.py), VOBL weather (backend/weather.py) and BMTC airport buses (backend/buses.py),
+  polled only while the page is open.
 * Serves the static frontend, so the whole app is a single Render Web Service.
 """
 from __future__ import annotations
@@ -27,7 +29,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import adsblol, demo, routes
+from . import adsblol, buses, demo, routes, stats, weather
 from .geo import ARP, BBOX, FIELD_ELEV_M, RUNWAYS
 from .tracker import Tracker, runway_flow
 
@@ -52,6 +54,7 @@ ADSBFI_POLL_INTERVAL_S = float(os.getenv("ADSBFI_POLL_INTERVAL_S", "6"))
 FLYITALYADSB_KEY = os.getenv("FLYITALYADSB_KEY") or None
 FLYITALY_POLL_INTERVAL_S = max(10.0, float(os.getenv("FLYITALY_POLL_INTERVAL_S", "10")))
 PARKED_FILE = os.getenv("PARKED_FILE") or str(Path(__file__).resolve().parent.parent / "data" / "parked.json")
+STATS_FILE = os.getenv("STATS_FILE") or str(Path(__file__).resolve().parent.parent / "data" / "stats.json")
 OPENSKY_RETRY_S = float(os.getenv("OPENSKY_RETRY_S", "1800"))  # re-try a blocked OpenSky after this
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=6.0)  # blocked hosts time out on connect; fail fast
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -369,6 +372,10 @@ class LiveFeed:
 
 
 feed = LiveFeed()
+airport_stats = stats.Stats(STATS_FILE)
+feed.tracker.listeners.append(airport_stats.observe)
+wx_feed = weather.WeatherFeed(active=lambda: not feed.idle)
+bus_feed = buses.BusFeed(active=lambda: not feed.idle)
 
 
 @asynccontextmanager
@@ -378,10 +385,12 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(feed.run()))
         tasks += [asyncio.create_task(feed.run_extra(ex)) for ex in feed.extras]
         log.info("extra feeds: %s", ", ".join(e.label for e in feed.extras) or "none")
+        tasks += [asyncio.create_task(wx_feed.run()), asyncio.create_task(bus_feed.run())]
     yield
     for t in tasks:
         t.cancel()
     feed.tracker.save_parked(time.time(), force=True)  # keep the last 30 s of parking across a restart
+    airport_stats.save(time.time(), force=True)
 
 
 app = FastAPI(title="BLR 3D Flight Radar", lifespan=lifespan)
@@ -488,6 +497,58 @@ async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Li
     if r:
         out.update(found=True, **r, plausible=routes.plausible(r, ac.get("category")))
     return out
+
+
+def _place_of(live: bool):
+    """Board city for a callsign: from routes already cached (live) or the demo's table; never a new lookup."""
+    def place(cs: str, category: str) -> str | None:
+        if live:
+            ok, r, _ = routes.cache.cached(cs)
+            if not ok or not r:
+                return None
+            leg = routes.pick_leg(r, category)
+        else:
+            leg = demo.route(cs)
+            if not leg:
+                return None
+        ap = leg["origin"] if category == "arrival" else leg["destination"]
+        return ap.get("city") or ap.get("name") or ap.get("iata") or ap.get("icao")
+    return place
+
+
+@app.get("/api/stats")
+async def airport_stats_api(mode: Literal["live", "demo"] = Query("live")):
+    now = time.time()
+    if mode == "live" and feed.available:
+        return stats.summary(airport_stats.events, feed.tracker.snapshot(), now, airport_stats.flights_seen(now),
+                             _place_of(True)) | {"source": feed.source}
+    return stats.summary(stats.demo_events(now), demo.snapshot(now), now, stats.demo_flights_seen(now),
+                         _place_of(False)) | {"source": "demo"}
+
+
+@app.get("/api/weather")
+async def weather_api(mode: Literal["live", "demo"] = Query("live"),
+                      wx: str | None = Query(None, max_length=40)):
+    if mode == "demo":
+        return weather.respond({}, wx, demo=True)
+    if not wx_feed.metar and not wx_feed.meteo and os.getenv("DISABLE_POLLER") != "1":
+        try:  # first visitor after a cold start: fetch now rather than answer with nothing
+            async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.3"}) as client:
+                await asyncio.wait_for(wx_feed.refresh(client, force=True), timeout=8)
+        except (asyncio.TimeoutError, httpx.HTTPError):
+            pass
+    return weather.respond(wx_feed.current(), wx)
+
+
+@app.get("/api/buses")
+async def buses_api(all: bool = Query(False)):
+    if not bus_feed.last_try and os.getenv("DISABLE_POLLER") != "1":
+        try:
+            async with httpx.AsyncClient(headers={"User-Agent": "blr-3d-radar/1.3"}) as client:
+                await asyncio.wait_for(bus_feed.poll(client), timeout=10)
+        except (asyncio.TimeoutError, httpx.HTTPError):
+            pass
+    return bus_feed.current(everything=all)
 
 
 @app.get("/healthz")

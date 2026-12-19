@@ -194,6 +194,7 @@ class Tracker:
         self.parked_file = pathlib.Path(parked_file) if parked_file else None
         self._saved = 0.0
         self._dirty = False
+        self.listeners: list = []  # fn(tracker, now) after each update; read-only observers (backend/stats.py)
         self._load_parked()
 
     # ---------- stands ----------
@@ -367,6 +368,11 @@ class Tracker:
         self.park_silent(now)
         self.prune(now)
         self.save_parked(now)
+        for fn in self.listeners:
+            try:
+                fn(self, now)
+            except Exception:  # an observer must never break tracking
+                log.exception("tracker listener failed")
 
     def prune(self, now: float):
         for k in [k for k, a in self.aircraft.items() if now - a.last_seen > PRUNE_AFTER_S]:
