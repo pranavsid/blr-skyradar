@@ -164,3 +164,4 @@ function url(kind) {
 
 window.TinyModels = { kindOf, url }
 window.dispatchEvent(new Event('tinymodels-ready'))
+export { kindOf }

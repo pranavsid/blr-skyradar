@@ -49,6 +49,9 @@
     modelOverride: {},      // model -> 'fallback' if a .glb failed to load
     // built-in-code models (static/tinymodels.js) unless ?models=fr24; 'wait' until the module has loaded
     tiny: params.get('models') === 'fr24' ? 'off' : window.TinyModels ? 'on' : 'wait',
+    // the toon-shaded three.js aircraft (static/fleet3d.js) drawn into deck's context; 'off' falls back to deck models
+    fleet: params.get('models') === 'fr24' || params.get('fleet') === 'off' ? 'off' : window.Fleet3D ? 'on' : 'wait',
+    drawn: [],              // this frame's aircraft for fleet3d.js: {key, type, paint, lon, lat, z, track, pitch, roll, k, ...}
     routes: new Map(),      // 'mode:callsign' -> {t, pending, data} from /api/route
     modelsSeen: new Map(),  // 'model|livery' -> {key, painted, fetch, last}: a layer is only created once a plane needs it
     pendingFly: false,
@@ -217,6 +220,7 @@
       state.lastResponse = resp;
       ingest(resp);
       updateHud(resp);
+      window.dispatchEvent(new CustomEvent('radar-traffic', {detail: resp}));
     } catch (err) {
       setSource('err', `Backend unreachable (${err.message}). Retrying…`);
     } finally {
@@ -431,12 +435,25 @@
     interleaved: false,
     effects: [lighting],
     layers: [],
-    getCursor: ({isHovering}) => (isHovering ? 'pointer' : 'grab'),
+    getCursor: ({isHovering}) => (isHovering || state.hover ? 'pointer' : 'grab'),
+    onAfterRender: (ctx) => drawFleet(ctx),
   });
   map.addControl(overlay);
 
   // user dragging the map releases the camera lock
   map.on('dragstart', () => { if (state.selected && state.follow) setFollow(false); });
+  // the toon aircraft are not deck layers: hover and click find them on screen
+  map.on('mousemove', (e) => {
+    if (state.fleet !== 'on') return;
+    const p = pickPlane(e.point.x, e.point.y);
+    state.hover = p ? p.icao24 : null;
+    showTooltip(p ? {object: p, x: e.point.x, y: e.point.y} : {});
+  });
+  map.on('click', (e) => {
+    if (state.fleet !== 'on') return;
+    const p = pickPlane(e.point.x, e.point.y);
+    if (p) select(p.icao24);
+  });
 
   // ------------------------------------------------------------------ layer building
   /** Grow miniatures when zoomed out (about 64 px for a 40 m jet at zoom 13.5 and below), easing to
@@ -477,6 +494,62 @@
     window.addEventListener('tinymodels-ready', () => { if (state.tiny === 'wait') state.tiny = 'on'; });
     // the module failed or is very slow: draw the bundled models instead
     setTimeout(() => { if (state.tiny === 'wait') { state.tiny = 'off'; console.warn('tinymodels.js not loaded, using bundled models'); } }, 6000);
+  }
+  if (state.fleet === 'wait') {
+    window.addEventListener('fleet3d-ready', () => { if (state.fleet === 'wait') state.fleet = 'on'; });
+    setTimeout(() => { if (state.fleet === 'wait') { state.fleet = 'off'; console.warn('fleet3d.js not loaded, using deck.gl models'); } }, 6000);
+  }
+  /** The toon aircraft, drawn after deck has drawn everything else, with deck's own viewport and depth buffer. */
+  let fleet = null;
+  const NIGHT = {day: 0, dusk: 0.55, night: 1};
+  function drawFleet({gl}) {
+    if (state.fleet !== 'on' || !gl) return;
+    try {
+      if (!fleet) fleet = Fleet3D.createFleet(gl);
+      const vp = deckViewport();
+      if (!vp) return;
+      state.fleetStats = fleet.draw(vp, state.drawn, {night: NIGHT[palShown] ?? 0, toSun: SUN_DIR.map((v) => -v)});
+      if (state.drawn.length) $('loading').classList.add('hidden');
+    } catch (e) {
+      console.warn('fleet3d failed, using deck.gl models', e);
+      state.fleet = 'off';
+    }
+  }
+  const deckViewport = () => (overlay._deck && overlay._deck.getViewports()[0]) || null;
+
+  /** Aircraft stop shrinking on screen once zoomed out: a narrowbody stays at least this many CSS pixels long. */
+  const REF_LEN_M = 40;
+  const MIN_PX = {air: 60, ground: 32, stand: 18};
+  /** CSS pixels per metre at the plane, across the screen (so pitch does not foreshorten it). */
+  function pxPerM(d, vp) {
+    if (!vp) return null;
+    const b = map.getBearing() * D2R, zz = z(d.alt);
+    const a = vp.project([d.lon, d.lat, zz]);
+    const o = offLL(d.lon, d.lat, 50 * Math.cos(b), -50 * Math.sin(b));
+    const c = vp.project([o.lon, o.lat, zz]);
+    const v = Math.hypot(c[0] - a[0], c[1] - a[1]) / 50;
+    return v > 0 && Number.isFinite(v) ? v : null;
+  }
+  /** A plane's drawing scale: true size when that is big enough, else grown to the floor for its phase.
+   * Parked aircraft grow at most 1.6x: stands are 50 to 80 m apart and would pile up. */
+  function planeScale(p, standing, ppm) {
+    if (standing) return Math.min(1.6, Math.max(1, MIN_PX.stand / (REF_LEN_M * ppm)));
+    const u = Math.min(1, z(p.disp.alt) / 300), w = u * u * (3 - 2 * u);
+    const px = p.on_ground ? MIN_PX.ground : MIN_PX.ground + (MIN_PX.air - MIN_PX.ground) * w;
+    return Math.min(400, Math.max(1, px / (REF_LEN_M * ppm)));
+  }
+  /** The plane under a screen point (CSS px), nearest first, within its drawn size. */
+  function pickPlane(x, y) {
+    const vp = deckViewport();
+    if (!vp) return null;
+    let best = null, bd = Infinity;
+    for (const it of state.drawn) {
+      const [sx, sy] = vp.project([it.lon, it.lat, it.z]);
+      const r = Math.max(12, 0.5 * (it.L || REF_LEN_M) * it.k * (it.ppm || 0));
+      const dd = Math.hypot(sx - x, sy - y);
+      if (dd < r && dd < bd) { bd = dd; best = it.p; }
+    }
+    return best;
   }
   const deckFetch = deck.Layer.defaultProps.fetch.value;
   function loadGLTF(url, ctx) {
@@ -550,6 +623,7 @@
     // repainted copy of its (small) JSON. Each layer still builds its own GPU buffers, so layers
     // with no planes for MODEL_IDLE_MS are dropped and deck.gl frees them
     const groups = new Map();
+    state.drawn = [];
     for (const p of planes) {
       const m = (p.model || 'a320.glb').replace('.glb', '');
       let key = state.modelOverride[m] || (MODELS.includes(m) ? m : 'a320');
@@ -561,8 +635,12 @@
         p.drawnAs = kind.type;
         p.noseX = kind.noseX;
         id = `t:${kind.key}`;
+        if (state.fleet === 'on') {
+          state.drawn.push(fleetItem(p, kind, sel));
+          continue;
+        }
       } else {
-        if (state.tiny === 'wait') continue; // a moment while the builder loads
+        if (state.tiny === 'wait' || state.fleet === 'wait') continue; // a moment while the builder loads
         liv = key === 'fallback' ? {key: 'tint'} : Liveries.forPlane(p);
         id = `${key}|${liv.key}`;
         p.dims = p.drawnAs = null;
@@ -644,6 +722,17 @@
     return layers;
   }
 
+  /** What fleet3d.js draws for a plane this frame. */
+  function fleetItem(p, kind, sel) {
+    const d = p.disp;
+    return {
+      p, key: kind.key, type: kind.type, paint: kind.paint, L: kind.L, ppm: p.ppm,
+      lon: d.lon, lat: d.lat, z: z(d.alt), track: d.track, pitch: d.pitch, roll: d.roll, k: p.k,
+      hl: p.icao24 === sel ? 1 : p.icao24 === state.hover ? 0.6 : 0,
+      lit: p.on_ground ? 1 : 0, gear: 1,
+    };
+  }
+
   function showTooltip(info) {
     const tip = $('tooltip');
     if (!info.object) { tip.classList.add('hidden'); return; }
@@ -694,13 +783,14 @@
   function frame(ts) {
     state.frame++;
     const t = now();
-    const planes = [], scale = sizeScale(), onStand = standScale(scale);
+    const planes = [], scale = sizeScale(), onStand = standScale(scale), vp = deckViewport();
     for (const p of state.planes.values()) {
       p.disp = displayState(p, t);
+      p.ppm = pxPerM(p.disp, vp);
       // on a stand the reported point is the stop mark, where the nose wheel stops (as in Tiny BLR):
       // models are built round the middle of the fuselage, so the body sits back from the mark
       const standing = p.parked || (p.stand && p.on_ground && (p.velocity || 0) < 1);
-      p.k = standing ? onStand : scale;
+      p.k = p.ppm ? planeScale(p, standing, p.ppm) : standing ? onStand : scale;
       if (standing && p.noseX) {
         const b = p.noseX * p.k, h = p.disp.track * D2R;
         p.disp = {...p.disp, ...offLL(p.disp.lon, p.disp.lat, -b * Math.sin(h), -b * Math.cos(h))};
