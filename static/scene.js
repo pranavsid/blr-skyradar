@@ -243,10 +243,10 @@
     }
     const glowA = p.lights ? 90 : 0;
     const L = [new ScatterplotLayer({id: 'nav-core', data: pts, getPosition: (d) => d.pos, radiusUnits: 'pixels',
-      getRadius: (d) => (d.big ? 2.6 : 1.7), getFillColor: (d) => d.c, updateTriggers: {getPosition: t, getRadius: t, getFillColor: t}})];
+      getRadius: (d) => (d.big ? 1.8 : 1.2), getFillColor: (d) => d.c, updateTriggers: {getPosition: t, getRadius: t, getFillColor: t}})];
     if (glowA) {
       L.unshift(new ScatterplotLayer({id: 'nav-glow', data: pts, getPosition: (d) => d.pos, radiusUnits: 'pixels',
-        getRadius: (d) => (d.big ? 9 : 5), getFillColor: (d) => [d.c[0], d.c[1], d.c[2], d.big ? 110 : glowA],
+        getRadius: (d) => (d.big ? 4.5 : 3), getFillColor: (d) => [d.c[0], d.c[1], d.c[2], d.big ? 80 : glowA * 0.7],
         updateTriggers: {getPosition: t, getRadius: t, getFillColor: t}}));
     }
     return L;

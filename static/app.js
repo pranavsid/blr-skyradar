@@ -219,6 +219,7 @@
       state.lastFetch = Date.now();
       state.lastResponse = resp;
       ingest(resp);
+      if (window.Motion) Motion.sweep(now());
       updateHud(resp);
       window.dispatchEvent(new CustomEvent('radar-traffic', {detail: resp}));
     } catch (err) {
@@ -725,11 +726,13 @@
   /** What fleet3d.js draws for a plane this frame. */
   function fleetItem(p, kind, sel) {
     const d = p.disp;
+    p.len = kind.L;
     return {
       p, key: kind.key, type: kind.type, paint: kind.paint, L: kind.L, ppm: p.ppm,
       lon: d.lon, lat: d.lat, z: z(d.alt), track: d.track, pitch: d.pitch, roll: d.roll, k: p.k,
       hl: p.icao24 === sel ? 1 : p.icao24 === state.hover ? 0.6 : 0,
       lit: p.on_ground ? 1 : 0, gear: 1,
+      ...(p.mo && {gear: p.mo.gear, steer: p.mo.steer, flaps: p.mo.flaps, spoilers: p.mo.spoilers, reverser: p.mo.reverser}),
     };
   }
 
@@ -795,6 +798,9 @@
         const b = p.noseX * p.k, h = p.disp.track * D2R;
         p.disp = {...p.disp, ...offLL(p.disp.lon, p.disp.lat, -b * Math.sin(h), -b * Math.cos(h))};
       }
+      // attitude, wheels, flaps and the rest (motion.js); parked aircraft keep the defaults
+      p.mo = !standing && window.Motion ? Motion.step(p, p.disp, z(p.disp.alt), t, p.len) : null;
+      if (p.mo) p.disp = {...p.disp, pitch: p.mo.pitch};
       // only moving planes latch on, so aircraft first seen parked are never dragged off their stand
       if (p.on_ground && ((p.velocity || 0) > 1.5 || p.snapped)) p.snapped = snapToCentreline(p.disp);
       else p.snapped = false;
