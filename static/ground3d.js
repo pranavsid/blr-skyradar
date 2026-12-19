@@ -3,6 +3,7 @@
 // terminal) so the airport looks worked. Drawn by fleet3d.js with the Tiny BLR vehicle models (notacp/tiny-blr,
 // GPL-2.0-or-later); the turnaround's choreography follows its public/shared turnaround spots (aircraft3d.js
 // buildService). Roads: static/roads.json, © OpenStreetMap contributors (ODbL).
+// This file is a derived work of Tiny BLR, distributed under the same licence (GPL-2.0-or-later).
 (function () {
   const D2R = Math.PI / 180;
   const M_LAT = 111320;
@@ -323,7 +324,8 @@
       }
     }
     for (const b of buses.values()) {
-      const k = clamp((t - b.at) / 12000, 0, 1), e = k * k * (3 - 2 * k);
+      // a steady glide across the whole 30 s between bus polls, so buses never stop and start between reports
+      const k = clamp((t - b.at) / 30000, 0, 1), e = k;
       let q = [b.from[0] + (b.to[0] - b.from[0]) * e, b.from[1] + (b.to[1] - b.from[1]) * e];
       const sn = snap(q, 25);
       let hdg = b.bearing ?? b.hdg;

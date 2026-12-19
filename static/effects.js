@@ -2,6 +2,7 @@
 // under taxi and landing lights at night, puffs of tyre smoke where the wheels touch down, contrails behind aircraft
 // at cruise height and a soft contact shadow under aircraft on the ground. All of it is deck.gl layers drawn in
 // metres, so it scales with the aircraft (p.k is the size an aircraft is drawn at, 1 = true size).
+// This file is a derived work of Tiny BLR, distributed under the same licence (GPL-2.0-or-later).
 (() => {
   'use strict';
   const {SolidPolygonLayer, ScatterplotLayer, PathLayer} = deck;
@@ -17,7 +18,7 @@
     blendAlphaOperation: 'add', blendAlphaSrcFactor: 'zero', blendAlphaDstFactor: 'one'};
   const onGround = {depthWriteEnabled: false, depthCompare: 'less-equal', depthBias: -4, depthBiasSlopeScale: -4};
 
-  const off = (lon, lat, e, n) => [lon + e / (111320 * Math.cos(lat * D2R)), lat + n / 110540];
+  const off = (lon, lat, e, n) => [lon + e / (111320 * Math.cos(lat * D2R)), lat + n / 111320];
   /** An ellipse on the ground, `fwd` metres ahead of (lon, lat) along heading h, radii along and across the track. */
   function ellipse(lon, lat, h, fwd, along, across, n = 24) {
     const sh = Math.sin(h), ch = Math.cos(h), pts = [];
@@ -89,7 +90,7 @@
         let run = 0;
         for (let i = p.trail.length - 1; i >= 0 && run < CONTRAIL_LEN_M; i--) {
           const q = p.trail[i], a = pts[pts.length - 1];
-          run += Math.hypot((q[0] - a[0]) * 111320 * Math.cos(d.lat * D2R), (q[1] - a[1]) * 110540);
+          run += Math.hypot((q[0] - a[0]) * 111320 * Math.cos(d.lat * D2R), (q[1] - a[1]) * 111320);
           pts.push([q[0], q[1], z(q[2])]);
         }
         // it starts a little behind the engines
@@ -99,7 +100,7 @@
         if (pts.length > 1) {
           // fades out over its own length (a short trail still trails off), and in over the first stretch
           const at = [0];
-          for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot((pts[i][0] - pts[i - 1][0]) * 111320 * Math.cos(d.lat * D2R), (pts[i][1] - pts[i - 1][1]) * 110540));
+          for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot((pts[i][0] - pts[i - 1][0]) * 111320 * Math.cos(d.lat * D2R), (pts[i][1] - pts[i - 1][1]) * 111320));
           const len = Math.max(at[at.length - 1], 1);
           const fade = at.map((s) => Math.min(1, 0.6 + s / (0.05 * len)) * Math.max(0, 1 - s / len) ** 1.2);
           trails.push({path: pts, fade});
@@ -129,11 +130,12 @@
         getWidth: 90, widthUnits: 'meters', widthMinPixels: 2.5, widthMaxPixels: 8, billboard: true, capRounded: true,
         jointRounded: true, parameters: {depthWriteEnabled: false}}));
     }
-    if (puffs.length) out.push(new ScatterplotLayer({id: 'fx-smoke', data: puffs,
+    if (puffs.length) out.push(new ScatterplotLayer({id: 'fx-smoke', data: puffs.slice(),
       getPosition: (f) => { const u = (t - f.t0) / SMOKE_LIFE_S; return [f.pos[0], f.pos[1], (1 + 5 * u) * f.k]; },
       getRadius: (f) => { const u = (t - f.t0) / SMOKE_LIFE_S; return (1.6 + 7.5 * u ** 0.6 + 1.5 * f.j) * f.k; },
       getFillColor: (f) => { const u = (t - f.t0) / SMOKE_LIFE_S; return [236, 236, 238, Math.round(170 * (1 - u) ** 1.6)]; },
       radiusUnits: 'meters', radiusMinPixels: 1.5, billboard: true, stroked: false,
+      updateTriggers: {getPosition: t, getRadius: t, getFillColor: t},
       parameters: {depthWriteEnabled: false}}));
     return {ground: out, air};
   }

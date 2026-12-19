@@ -4,6 +4,7 @@
 // over the threshold and rotates before lift-off; its wheels come up once it is climbing away and go down again on
 // the way in. On the ground the nose wheel turns with the plane, and after touchdown the spoilers stand up and the
 // reversers open while it slows.
+// This file is a derived work of Tiny BLR, distributed under the same licence (GPL-2.0-or-later).
 (function () {
   const D = Math.PI / 180;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -41,8 +42,9 @@
     m.ground = p.on_ground;
     const sinceTouch = nowS - m.touch;
 
-    const turning = first || dt <= 0 ? 0 : wrap(d.track - m.track) / dt;
-    m.track = d.track;
+    const track = Number.isFinite(d.track) ? d.track : m.track;
+    const turning = first || dt <= 0 || !Number.isFinite(track - m.track) ? 0 : wrap(track - m.track) / dt;
+    m.track = track;
     m.yaw += (clamp(turning, -20, 20) - m.yaw) * blend(0.9);
 
     // pitch: the path angle, nose higher when slow, a flare in the last few metres, rotation on the take-off run
