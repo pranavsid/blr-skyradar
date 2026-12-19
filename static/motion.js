@@ -14,7 +14,7 @@
   /**
    * Advances plane `p` (the tracker's record) shown at `d` (lon, lat, alt, track, pitch = path angle, roll) to
    * `nowS` seconds. `agl` is metres above the field, `L` the aircraft's length in metres. Returns
-   * { pitch, roll, gear: 0 up to 1 down, steer: degrees, flaps, spoilers: 0 to 1, reverser: 0 or 1 }.
+   * { pitch, roll, gear: 0 up to 1 down, steer: degrees, flaps, spoilers: 0 to 1, reverser: 0 or 1, sinceTouch: s }.
    */
   function step(p, d, agl, nowS, L) {
     let m = states.get(p.icao24);
@@ -80,7 +80,7 @@
     }
     m.steer = (m.steer ?? 0) + (steer - (m.steer ?? 0)) * blend(0.4);
 
-    return {pitch: m.pitch, roll: d.roll || 0, gear: m.gear, steer: m.steer, flaps: m.flaps, spoilers: m.spoilers, reverser};
+    return {pitch: m.pitch, roll: d.roll || 0, gear: m.gear, steer: m.steer, flaps: m.flaps, spoilers: m.spoilers, reverser, sinceTouch};
   }
 
   /** Forgets aircraft not stepped for a minute. */

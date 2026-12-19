@@ -572,6 +572,9 @@
     layers.push(...Scene.airportLayers(PAL, RUNWAYS, RUNWAY_WIDTH_M, now(), map.getZoom()));
     // shadows ignore depth, so draw them straight after the ground and under everything else
     layers.push(Scene.shadowLayer(planes, scale, z, PAL, SUN_DIR, state.frame));
+    // contact shadows, light pools at night, tyre smoke and contrails (effects.js)
+    const fx = window.Effects ? Effects.layers(planes, {t: now(), night: NIGHT[palShown] ?? 0, z}) : {ground: [], air: []};
+    layers.push(...fx.ground);
     layers.push(new PathLayer({
       id: 'rings', data: AIRPORT.rings, getPath: (d) => d.path,
       getColor: PAL.ring, widthUnits: 'pixels', getWidth: 1, updateTriggers: {getColor: PAL},
@@ -605,6 +608,7 @@
       widthUnits: 'pixels', billboard: true, jointRounded: true, capRounded: true,
       updateTriggers: {getPath: state.frame, getColor: [state.frame, sel], getWidth: sel},
     }));
+    layers.push(...fx.air);
 
     // altitude drop line + ground shadow for the selected plane
     const s = sel && planes.find((p) => p.icao24 === sel);
