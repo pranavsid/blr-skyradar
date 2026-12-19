@@ -374,6 +374,14 @@ export function createFleet(gl) {
 		renderer.setViewport(0, 0, w, h)
 		renderer.render(scene, camera)
 		renderer.resetState()
+		// resetState leaves GL at its defaults (blending off, depth LESS), but deck set its own once at start-up and
+		// its state cache still believes them, so translucent layers would draw unblended on every later frame
+		gl.enable(gl.BLEND)
+		gl.blendEquation(gl.FUNC_ADD)
+		gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+		gl.enable(gl.DEPTH_TEST)
+		gl.depthFunc(gl.LEQUAL)
+		gl.enable(gl.POLYGON_OFFSET_FILL)
 		// Kinds unseen for five minutes are dropped.
 		for (const [key, k] of kinds) if (k.ready && t0 - k.last > 300000) { scene.remove(k.mesh, k.edge); k.mesh.dispose(); k.edge.dispose(); k.parts.value.dispose(); k.geometry.dispose(); kinds.delete(key) }
 		return { kinds: kinds.size, pending: queue.length, ms: performance.now() - t0 }
