@@ -23,6 +23,8 @@ from collections import deque
 
 import httpx
 
+from .geo import AP
+
 log = logging.getLogger("blr-radar.routes")
 
 URL = "https://api.adsbdb.com/v0/callsign/{}"
@@ -32,11 +34,11 @@ CALLSIGN_RE = re.compile(r"^[A-Z0-9]{3,8}$")
 HIT_TTL_S, MISS_TTL_S, ERROR_TTL_S = 12 * 3600, 3600, 120
 MAX_UPSTREAM_PER_MIN = 30
 MAX_CACHE = 2000
-HOME = "VOBL"
+HOME = AP.icao
 
 # Airports used by the demo simulation (lat, lon), so demo mode needs no network.
 DEMO_AIRPORTS = {
-    "VOBL": ("BLR", "Kempegowda International Airport", "Bengaluru", "India", 13.1979, 77.7063),
+    HOME: (AP.iata, AP.name, AP.city, AP.country, AP.demo["route_ref"][0], AP.demo["route_ref"][1]),
     "VECC": ("CCU", "Netaji Subhas Chandra Bose International Airport", "Kolkata", "India", 22.6547, 88.4467),
     "OMDB": ("DXB", "Dubai International Airport", "Dubai", "United Arab Emirates", 25.2528, 55.3644),
     "VOHS": ("HYD", "Rajiv Gandhi International Airport", "Hyderabad", "India", 17.2313, 78.4299),

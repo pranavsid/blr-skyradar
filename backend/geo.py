@@ -1,14 +1,18 @@
-"""Airport geometry and small geodesy helpers for VOBL."""
+"""Airport geometry and small geodesy helpers. The numbers come from the active airport record (backend/airport.py)."""
 import math
 
-ARP = (77.706, 13.198)  # lon, lat (aerodrome reference point used for the map centre)
-FIELD_ELEV_M = 915.0  # 3,002 ft
-BBOX = {"lamin": 12.75, "lomin": 77.25, "lamax": 13.65, "lomax": 78.15}
+from . import airport as _airport
 
-# Runway thresholds (lon, lat). Each runway: west threshold (09x) -> east threshold (27x)
+AP = _airport.active()
+ARP = AP.arp_t  # lon, lat (aerodrome reference point used for the map centre)
+FIELD_ELEV_M = float(AP.elevation_m)
+BBOX = AP.bbox
+
+# Runways by name. Each: threshold of the first end `a` and of the second end `b` (lon, lat), and the end ids.
 RUNWAYS = {
-    "09L/27R": {"west": (77.6861, 13.2072), "east": (77.7230, 13.2068), "ends": ("09L", "27R")},
-    "09R/27L": {"west": (77.6900, 13.1897), "east": (77.7269, 13.1894), "ends": ("09R", "27L")},
+    r["name"]: {"a": (r["ends"][0]["lon"], r["ends"][0]["lat"]), "b": (r["ends"][1]["lon"], r["ends"][1]["lat"]),
+                "ends": (r["ends"][0]["id"], r["ends"][1]["id"])}
+    for r in AP.runways
 }
 
 EARTH_R = 6371008.8
@@ -45,10 +49,10 @@ def angle_diff(a: float, b: float) -> float:
 
 
 def runway_axis(rwy: str):
-    """Return (west threshold ENU, unit vector west->east, heading of 09 direction)."""
+    """Return (threshold a in ENU, unit vector a->b, heading a->b, length) for the runway called `rwy`."""
     r = RUNWAYS[rwy]
-    w = to_enu(*r["west"])
-    e = to_enu(*r["east"])
+    w = to_enu(*r["a"])
+    e = to_enu(*r["b"])
     dx, dy = e[0] - w[0], e[1] - w[1]
     ln = math.hypot(dx, dy)
     return w, (dx / ln, dy / ln), (math.degrees(math.atan2(dx, dy)) + 360) % 360, ln

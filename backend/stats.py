@@ -8,7 +8,7 @@
   extended centreline (BLR's ground coverage is thin, so many departures are never heard on the ground);
 * on-stand / off-stand: the tracker's `stand` appearing (heard standing on it, not parked by guess) or clearing.
 
-Events are kept for 24 h and saved to data/stats.json (best effort). Everything shown is in IST.
+Events are kept for 24 h and saved to data/stats.json (best effort). Everything shown is in the airport's local time.
 """
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from . import airlines
-from .geo import ARP, FIELD_ELEV_M, RUNWAYS, angle_diff, distance_m, runway_axis, to_enu
+from .geo import AP, ARP, FIELD_ELEV_M, RUNWAYS, angle_diff, distance_m, runway_axis, to_enu
 
 log = logging.getLogger("blr-radar.stats")
 
-IST = timezone(timedelta(hours=5, minutes=30))
+TZ = timezone(timedelta(minutes=AP.tz["offset_min"]))  # the airport's local time; every day and hour here is in it
 KEEP_S = 24 * 3600
 REPEAT_S = 20 * 60  # one landing / take-off per aircraft in this long
 LOW_AGL_M = 600  # last airborne report this low before a landing counts
@@ -46,14 +46,14 @@ def runway_end(lon: float, lat: float, track: float, on_ground: bool = False) ->
     e, n = to_enu(lon, lat)
     best = None
     for key, r in RUNWAYS.items():
-        w, u, hdg09, ln = runway_axis(key)
+        w, u, hdg_a, ln = runway_axis(key)
         dx, dy = e - w[0], n - w[1]
         s = dx * u[0] + dy * u[1]
         off = abs(dx * u[1] - dy * u[0])
         reach = GROUND_MARGIN_M if on_ground else FINAL_M
         if off > RUNWAY_HALF_W_M or s < -reach or s > ln + reach:
             continue
-        d = abs(angle_diff(hdg09, track))
+        d = abs(angle_diff(hdg_a, track))
         end = r["ends"][0] if d < 35 else r["ends"][1] if d > 145 else None
         if end and (best is None or off < best[0]):
             best = (off, end)
@@ -61,16 +61,16 @@ def runway_end(lon: float, lat: float, track: float, on_ground: bool = False) ->
 
 
 def ist_hhmm(t: float | None) -> str | None:
-    return datetime.fromtimestamp(t, IST).strftime("%H:%M") if t else None
+    return datetime.fromtimestamp(t, TZ).strftime("%H:%M") if t else None
 
 
 def ist_day_start(now: float) -> float:
-    d = datetime.fromtimestamp(now, IST)
+    d = datetime.fromtimestamp(now, TZ)
     return d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
 
 def ist_hour(t: float) -> int:
-    return datetime.fromtimestamp(t, IST).hour
+    return datetime.fromtimestamp(t, TZ).hour
 
 
 def _info(callsign: str, typecode: str | None) -> dict:
@@ -118,7 +118,7 @@ class Stats:
         now = now or time.time()
         cur = {k: _state(a, False) for k, a in tracker.aircraft.items()}
         cur.update({k: _state(a, True) for k, a in tracker.parked.items()})
-        day = datetime.fromtimestamp(now, IST).date().isoformat()
+        day = datetime.fromtimestamp(now, TZ).date().isoformat()
         seen = self.seen.setdefault(day, [])
         seen_set = set(seen)
         for k, s in cur.items():
@@ -176,7 +176,7 @@ class Stats:
         if self.events and self.events[0]["t"] < cut:
             self.events = [e for e in self.events if e["t"] >= cut]
             self._dirty = True
-        today = datetime.fromtimestamp(now, IST).date().isoformat()
+        today = datetime.fromtimestamp(now, TZ).date().isoformat()
         for d in [d for d in self.seen if d != today]:
             del self.seen[d]
 
@@ -206,7 +206,7 @@ class Stats:
             log.warning("could not write %s: %s", self.path, e)
 
     def flights_seen(self, now: float) -> int:
-        return len(self.seen.get(datetime.fromtimestamp(now, IST).date().isoformat(), []))
+        return len(self.seen.get(datetime.fromtimestamp(now, TZ).date().isoformat(), []))
 
 
 # ---------- summary (shared by live and demo) ----------
@@ -445,13 +445,16 @@ def demo_events(now: float) -> list[dict]:
     return out
 
 
+DEMO_TRACK = float(AP.flow_groups()[0]["heading"])  # the demo flies the first flow group (east flow at BLR)
+
+
 def _demo_runway(f: dict) -> str:
-    """09L or 09R: the demo flies east flow; which runway from where its path meets the ground."""
+    """The runway the demo flight uses: where its path meets the ground, flying the demo's heading."""
     from .geo import from_enu
     for p in f["path"]:
-        if p[2] <= FIELD_ELEV_M + 0.5 and (rw := runway_end(*from_enu(p[0], p[1]), 90.0, on_ground=True)):
+        if p[2] <= FIELD_ELEV_M + 0.5 and (rw := runway_end(*from_enu(p[0], p[1]), DEMO_TRACK, on_ground=True)):
             return rw
-    return "09L"
+    return AP.runway_ends()[0]["id"]
 
 
 def demo_flights_seen(now: float) -> int:

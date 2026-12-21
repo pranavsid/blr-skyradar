@@ -10,7 +10,8 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from . import airlines, stands
-from .geo import ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distance_m, runway_axis, to_enu
+from .airport import FLOW_ALIGN_DEG
+from .geo import AP, ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distance_m, to_enu
 
 log = logging.getLogger("tracker")
 
@@ -110,7 +111,7 @@ class Aircraft:
         self.roll = 0.5 * self.roll + 0.5 * bank
 
     def classify(self):
-        """Arrival / departure / overflight heuristic around VOBL, sticky once decided."""
+        """Arrival / departure / overflight heuristic around the airport, sticky once decided."""
         agl = self.alt_m - FIELD_ELEV_M
         dist = distance_m(self.lon, self.lat, *ARP)
         to_apt = bearing_deg(self.lon, self.lat, *ARP)
@@ -406,30 +407,31 @@ class Tracker:
 
 
 def runway_flow(aircraft: list[dict]) -> dict:
-    """Infer the active runway direction from low, nearby traffic aligned with the runways."""
-    _, _, hdg09, _ = runway_axis("09L/27R")
-    votes = {"09": 0.0, "27": 0.0}
+    """Infer the active runway direction from low, nearby traffic aligned with a runway end.
+
+    Each aircraft votes for the runway end whose heading its track follows; ends used together (parallel
+    runways, same direction) share one tally, and the busiest group is the flow.
+    """
+    ends = AP.runway_ends()
+    groups = AP.flow_groups()
+    group_of = {i: g for g in groups for i in g["ends"]}
+    votes = {g["key"]: 0.0 for g in groups}
     for a in aircraft:
         if a["agl_m"] > 1500 or a["velocity"] < 30:
             continue
         if distance_m(a["lon"], a["lat"], *ARP) > 25000:
             continue
-        d09 = abs(angle_diff(hdg09, a["track"]))
-        d27 = abs(angle_diff((hdg09 + 180) % 360, a["track"]))
-        w = 1.0 + (1500 - a["agl_m"]) / 1500
-        if d09 < 25:
-            votes["09"] += w
-        elif d27 < 25:
-            votes["27"] += w
-    if votes["09"] == votes["27"] == 0:
+        best = min(ends, key=lambda e: abs(angle_diff(e["heading"], a["track"])))
+        if abs(angle_diff(best["heading"], a["track"])) < FLOW_ALIGN_DEG:
+            votes[group_of[best["id"]]["key"]] += 1.0 + (1500 - a["agl_m"]) / 1500
+    if not any(votes.values()):
         return {"direction": None, "label": "No runway-aligned traffic", "runways": []}
-    d = "09" if votes["09"] >= votes["27"] else "27"
-    rws = ["09L", "09R"] if d == "09" else ["27R", "27L"]
+    g = max(groups, key=lambda g: votes[g["key"]])  # ties go to the first group in the record
     return {
-        "direction": d,
-        "label": f"Runway {rws[0]} / {rws[1]} ({'eastbound' if d == '09' else 'westbound'} ops)",
-        "runways": rws,
-        "confidence": round(max(votes.values()) / (sum(votes.values()) or 1), 2),
+        "direction": g["key"],
+        "label": f"Runway {' / '.join(g['ends'])} ({g['word']} ops)",
+        "runways": g["ends"],
+        "confidence": round(votes[g["key"]] / sum(votes.values()), 2),
     }
 
 

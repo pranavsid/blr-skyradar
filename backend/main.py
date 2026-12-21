@@ -23,14 +23,15 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import adsblol, buses, demo, routes, stats, weather
-from .geo import ARP, BBOX, FIELD_ELEV_M, RUNWAYS
+from . import airport as airports
+from .geo import BBOX
 from .tracker import Tracker, runway_flow
 
 log = logging.getLogger("blr-radar")
@@ -244,7 +245,7 @@ class LiveFeed:
         self.source = src
         self.last_success = time.time()
         self.last_error = None
-        log.info("%s: %d aircraft in BLR box (credits left %s)", src, len(self.tracker.aircraft),
+        log.info("%s: %d aircraft in the feed box (credits left %s)", src, len(self.tracker.aircraft),
                  self.remaining[src])
 
     async def _poll_opensky(self, client: httpx.AsyncClient) -> str:
@@ -410,12 +411,13 @@ class TrafficResponse(BaseModel):
     aircraft: list[dict]
 
 
-AIRPORT = {
-    "icao": "VOBL", "iata": "BLR", "name": "Kempegowda International Airport, Bengaluru",
-    "arp": list(ARP), "field_elev_m": FIELD_ELEV_M, "field_elev_ft": 3002,
-    "runways": {k: {"west": list(v["west"]), "east": list(v["east"]), "ends": list(v["ends"])} for k, v in RUNWAYS.items()},
-    "bbox": BBOX,
-}
+@app.get("/api/airport")
+async def airport_record(ap: str | None = Query(None, min_length=4, max_length=4)):
+    """The airport record the frontend builds its scene from; no `ap` means the airport this server watches."""
+    try:
+        return airports.public(ap)
+    except airports.UnknownAirport:
+        raise HTTPException(404, f"No airport record for {ap}. Available: {', '.join(airports.ids())}")
 
 
 @app.get("/api/traffic", response_model=TrafficResponse)
@@ -451,7 +453,7 @@ async def traffic(mode: Literal["live", "demo"] = Query("live")):
     return TrafficResponse(
         source=source, requested_mode=mode, fallback_reason=reason, server_time=time.time(),
         poll_interval_s=feed.poll_interval, count=len(aircraft), flow=runway_flow(aircraft),
-        airport=AIRPORT, live_status=feed.status(), aircraft=aircraft,
+        airport=airports.public(), live_status=feed.status(), aircraft=aircraft,
     )
 
 
