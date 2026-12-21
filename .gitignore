@@ -6,3 +6,5 @@ __pycache__/
 tools/raw_models/
 .DS_Store
 data/
+.wrangler/
+node_modules/
