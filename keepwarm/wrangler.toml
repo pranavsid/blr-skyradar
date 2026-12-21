@@ -1,0 +1,18 @@
+# Keeps the Render free-tier backend awake: Render sleeps a web service after 15 min without traffic, and the
+# first visit after that waits 30-60 s for it to boot. This Worker asks /healthz every 10 minutes.
+# /healthz only, never /api/traffic: that would keep the flight feeds polling all day and spend the ADSB.lol quota.
+# Deploy: cd keepwarm && npx wrangler deploy   (logs: npx wrangler tail)
+name = "blr-radar-keepwarm"
+main = "index.mjs"
+compatibility_date = "2026-11-01"
+account_id = "181f672638378560620203a73a15bcec"
+workers_dev = false
+
+[vars]
+TARGET = "https://blr-3d-flight-radar.onrender.com/healthz"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true
