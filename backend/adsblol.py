@@ -9,7 +9,7 @@ also reports the aircraft type and registration, which picks a better 3D model.
 """
 from __future__ import annotations
 
-from .geo import ARP, BBOX
+from .geo import AP, ARP, BBOX
 
 FT = 0.3048
 KT = 0.514444
@@ -17,7 +17,7 @@ FPM = 0.00508
 
 # A 38 NM circle around the ARP covers the corners of the OpenSky bounding box
 # (about 0.9 x 0.9 degrees); results are clipped back to the same box.
-RADIUS_NM = 38
+RADIUS_NM = AP.feed["radius_nm"]
 URL = f"https://api.adsb.lol/v2/point/{ARP[1]}/{ARP[0]}/{RADIUS_NM}"
 ADSBFI_URL = f"https://opendata.adsb.fi/api/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{RADIUS_NM}"
 FLYITALY_URL = f"https://api.flyitalyadsb.com/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{round(RADIUS_NM * 1.852)}"  # km

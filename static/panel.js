@@ -22,8 +22,8 @@
   }
 
   // ---------------------------------------------------------------- clock
-  const clockFmt = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false});
-  function tickClock() { $('pClock').textContent = `${clockFmt.format(new Date())} IST`; }
+  const clockFmt = new Intl.DateTimeFormat('en-GB', {timeZone: window.AIRPORT.tz.name, hour: '2-digit', minute: '2-digit', hour12: false});
+  function tickClock() { $('pClock').textContent = `${clockFmt.format(new Date())} ${window.AIRPORT.tz.label}`; }
   tickClock();
   setInterval(tickClock, 10_000);
 
@@ -125,7 +125,7 @@
     $('pSpark').innerHTML = vals.map((v, i) => {
       const h = Math.max(1.5, (v / max) * 32);
       const cls = i === 23 ? 'now' : i === peak && v > 0 ? 'peak' : '';
-      return `<rect class="${cls}" x="${(i * w + 1).toFixed(1)}" y="${(34 - h).toFixed(1)}" width="${(w - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1"><title>${String(order[i]).padStart(2, '0')}:00 IST · ${v}</title></rect>`;
+      return `<rect class="${cls}" x="${(i * w + 1).toFixed(1)}" y="${(34 - h).toFixed(1)}" width="${(w - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1"><title>${String(order[i]).padStart(2, '0')}:00 ${window.AIRPORT.tz.label} · ${v}</title></rect>`;
     }).join('');
     $('pSparkFrom').textContent = `${String(order[0]).padStart(2, '0')}:00`;
   }

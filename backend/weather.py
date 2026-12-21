@@ -1,4 +1,4 @@
-"""VOBL weather for the panel and the weather overlay.
+"""Weather at the airport for the panel and the weather overlay.
 
 The METAR (aviationweather.gov, public domain) is the word on everything shown; Open-Meteo's model estimate
 (CC BY 4.0) only fills in what a METAR does not say: rain in mm and cloud cover when no cloud group is reported.
@@ -14,10 +14,13 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
+from .geo import AP
+
 log = logging.getLogger("blr-radar.weather")
 
-METAR_URL = "https://aviationweather.gov/api/data/metar?ids=VOBL&format=raw"
-METEO_URL = ("https://api.open-meteo.com/v1/forecast?latitude=13.198&longitude=77.706"
+STATION = AP.weather["metar_station"]
+METAR_URL = f"https://aviationweather.gov/api/data/metar?ids={STATION}&format=raw"
+METEO_URL = (f"https://api.open-meteo.com/v1/forecast?latitude={AP.weather['lat']}&longitude={AP.weather['lon']}"
              "&current=temperature_2m,precipitation,rain,cloud_cover,wind_speed_10m,wind_direction_10m"
              "&wind_speed_unit=kn")
 METAR_EVERY_S = 600
@@ -197,7 +200,7 @@ def weather_line(w: dict) -> str | None:
 
 def merge(metar: dict | None, meteo: dict | None) -> dict:
     """The /api/weather answer: the METAR, with Open-Meteo filling what it leaves out."""
-    m = dict(metar) if metar else {"raw": None, "station": "VOBL", "time": None, "temp": None, "dew": None,
+    m = dict(metar) if metar else {"raw": None, "station": STATION, "time": None, "temp": None, "dew": None,
                                     "wind": {"dir": None, "kt": None, "gust": None}, "vis_m": None, "wx": [],
                                     "cloud": [], "cover": None, "cavok": False, "qnh": None}
     m["wind"] = dict(m["wind"])
@@ -238,7 +241,7 @@ def apply_override(w: dict, force: str) -> dict:
     return out
 
 
-DEMO = {"raw": "METAR VOBL 000000Z 08008KT 9999 FEW030 SCT100 26/14 Q1016 NOSIG", "station": "VOBL", "time": None,
+DEMO = {"raw": f"METAR {STATION} 000000Z 08008KT 9999 FEW030 SCT100 26/14 Q1016 NOSIG", "station": STATION, "time": None,
         "temp": 26, "dew": 14, "wind": {"dir": 80, "kt": 8, "gust": None}, "vis_m": 10000, "wx": [],
         "cloud": ["FEW030", "SCT100"], "cover": 0.45, "cavok": False, "qnh": 1016, "rain_mm": 0.0, "meteo": None}
 
@@ -273,9 +276,9 @@ class WeatherFeed:
         try:
             r = await client.get(METAR_URL, timeout=TIMEOUT)
             r.raise_for_status()
-            line = next((ln for ln in r.text.splitlines() if "VOBL" in ln), "")
+            line = next((ln for ln in r.text.splitlines() if STATION in ln), "")
             if not line:
-                raise ValueError("no VOBL report")
+                raise ValueError(f"no {STATION} report")
             self.metar = parse_metar(line)
             self.metar_at, self.metar_error = time.time(), None
         except (httpx.HTTPError, ValueError) as e:

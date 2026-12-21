@@ -12,18 +12,18 @@
          ScatterplotLayer, PathStyleExtension, LightingEffect, AmbientLight, DirectionalLight} = deck;
 
   // ------------------------------------------------------------------ constants
-  const VOBL = {lon: 77.706, lat: 13.198};
-  const FIELD_ELEV_M = 915;
+  const AP = window.AIRPORT; // the airport record from /api/airport (static/boot.js)
+  const ARP = {lon: AP.arp[0], lat: AP.arp[1]};
+  const FIELD_ELEV_M = AP.elevation_m;
   const POLL_MS = 15000;
   // diorama framing: the cloud island fills the view, runways run corner to corner
-  const INITIAL_VIEW = {center: [VOBL.lon, VOBL.lat - 0.002], zoom: 13.15, pitch: 45, bearing: -32};
-  const ISLAND_RADIUS_M = 3900;
-  const RUNWAYS = [
-    {name: '09L/27R', w: [77.6861, 13.2072], e: [77.7230, 13.2068], ends: ['09L', '27R']},
-    {name: '09R/27L', w: [77.6900, 13.1897], e: [77.7269, 13.1894], ends: ['09R', '27L']},
-  ];
-  const RUNWAY_WIDTH_M = 45;
-  const ILS_LEN_M = 15000;
+  const INITIAL_VIEW = {...AP.scene.camera};
+  const ISLAND_RADIUS_M = AP.scene.island_radius_m;
+  const RUNWAYS = AP.runways.map((r) => ({
+    name: r.name, w: [r.ends[0].lon, r.ends[0].lat], e: [r.ends[1].lon, r.ends[1].lat], ends: r.ends.map((x) => x.id),
+  }));
+  const RUNWAY_WIDTH_M = AP.runways[0].width_m; // Scene.airportLayers draws every runway at one width
+  const ILS_LEN_M = AP.scene.ils_length_m;
   const MODELS = ['a320', 'a321', 'b737', 'b787', 'a330', 'a350', 'b777', 'a380', 'atr', 'bizjet'];
   const BAND = {
     low: [16, 185, 129],   // < 1,500 m MSL
@@ -99,12 +99,12 @@
     const ils = [];
     const labels = [];
     for (const r of RUNWAYS) {
-      const [w, e] = [r.w, r.e];
+      const [w, e] = [r.w, r.e]; // first end -> second end
       const lat0 = (w[1] + e[1]) / 2;
       const de = (e[0] - w[0]) * mPerDegLon(lat0);
       const dn = (e[1] - w[1]) * mPerDegLat;
       const len = Math.hypot(de, dn);
-      const ux = de / len, uy = dn / len;           // west -> east unit
+      const ux = de / len, uy = dn / len;           // first end -> second end unit
       const px = -uy * RUNWAY_WIDTH_M / 2, py = ux * RUNWAY_WIDTH_M / 2; // half-width normal
       const poly = [
         offsetLL(w[0], w[1], px, py), offsetLL(e[0], e[1], px, py),
@@ -120,21 +120,21 @@
         features.push({type: 'Feature', properties: {kind: 'threshold'},
           geometry: {type: 'LineString', coordinates: [offsetLL(t[0], t[1], px, py), offsetLL(t[0], t[1], -px, -py)]}});
       }
-      // extended ILS centrelines: 09x approach comes from the west, 27x from the east
+      // extended ILS centrelines: each end's approach comes from behind its threshold
       ils.push({end: r.ends[0], path: [offsetLL(w[0], w[1], -ux * ILS_LEN_M, -uy * ILS_LEN_M), w]});
       ils.push({end: r.ends[1], path: [offsetLL(e[0], e[1], ux * ILS_LEN_M, uy * ILS_LEN_M), e]});
       labels.push({text: r.ends[0], pos: offsetLL(w[0], w[1], -ux * 350, -uy * 350)});
       labels.push({text: r.ends[1], pos: offsetLL(e[0], e[1], ux * 350, uy * 350)});
     }
-    // range rings every 10 km
-    const rings = [10, 20, 30, 40].map((km) => {
+    // range rings
+    const rings = AP.scene.ring_km.map((km) => {
       const path = [];
       for (let a = 0; a <= 360; a += 4) {
-        path.push(offsetLL(VOBL.lon, VOBL.lat, Math.sin(a * D2R) * km * 1000, Math.cos(a * D2R) * km * 1000));
+        path.push(offsetLL(ARP.lon, ARP.lat, Math.sin(a * D2R) * km * 1000, Math.cos(a * D2R) * km * 1000));
       }
       return {km, path};
     });
-    rings.forEach((r) => labels.push({text: `${r.km} km`, pos: offsetLL(VOBL.lon, VOBL.lat, 0, -r.km * 1000), ring: true}));
+    rings.forEach((r) => labels.push({text: `${r.km} km`, pos: offsetLL(ARP.lon, ARP.lat, 0, -r.km * 1000), ring: true}));
     return {geojson: {type: 'FeatureCollection', features}, ils, labels, rings};
   }
   const AIRPORT = runwayGeometry();
@@ -262,14 +262,14 @@
       const credits = primaryOk && ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} requests left today` : '';
       setSource('live', `Live ADS-B: ${names.join(' + ') || 'connecting'} · updated ${new Date().toLocaleTimeString()}${credits}`);
     } else {
-      setSource('demo', `Demo simulation · 09L/09R east flow · updated ${new Date().toLocaleTimeString()}`);
+      setSource('demo', `Demo simulation · ${AP.demo?.label || 'simulated traffic'} · updated ${new Date().toLocaleTimeString()}`);
     }
     const banner = $('fallbackBanner');
     if (resp.requested_mode === 'live' && resp.source === 'demo') {
       banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until live data returns.`;
       banner.classList.remove('hidden');
     } else if (live && resp.count === 0) {
-      banner.textContent = 'The live feed reports no aircraft in the BLR box right now. Switch to Demo to see simulated traffic.';
+      banner.textContent = `The live feed reports no aircraft in the ${AP.iata} box right now. Switch to Demo to see simulated traffic.`;
       banner.classList.remove('hidden');
     } else {
       banner.classList.add('hidden');
@@ -296,7 +296,7 @@
     $('cVs').textContent = `${vs > 0 ? '+' : ''}${fmt(vs)} ft/min`;
     $('cTrk').textContent = `${fmt(d.track)}°`;
     $('cAtt').textContent = `${fmt(d.pitch, 1)}° / ${fmt(d.roll, 1)}°`;
-    $('cDist').textContent = `${fmt(distM(d.lon, d.lat, VOBL.lon, VOBL.lat) / 1852, 1)} NM`;
+    $('cDist').textContent = `${fmt(distM(d.lon, d.lat, ARP.lon, ARP.lat) / 1852, 1)} NM`;
     const since = p.parked_since ? ` since ${new Date(p.parked_since * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : '';
     $('cCat').textContent = p.parked ? `Parked on ${p.stand}${since}${p.parked_assumed ? ' (assumed)' : ''}`
       : p.stand ? `On ${p.stand}` : p.on_ground ? `${CAT_LABEL[p.category]} · on ground` : CAT_LABEL[p.category];
@@ -305,7 +305,7 @@
   }
 
   // ------------------------------------------------------------------ route strip (origin -> destination)
-  const HOME_AP = {iata: 'BLR', icao: 'VOBL', city: 'Bengaluru', name: 'Kempegowda International Airport', lat: VOBL.lat, lon: VOBL.lon};
+  const HOME_AP = {iata: AP.iata, icao: AP.icao, city: AP.city, name: AP.name, lat: ARP.lat, lon: ARP.lon};
   const ROUTE_RETRY_MS = 60000;
   const routeMode = () => (state.lastResponse && state.lastResponse.source === 'demo' ? 'demo' : 'live');
 
@@ -334,7 +334,7 @@
   }
 
   function setAp(el, ap, unknownLabel) {
-    if (ap && ap.icao === 'VOBL') ap = {...ap, city: HOME_AP.city};  // route databases still say "Bangalore"
+    if (ap && ap.icao === AP.icao) ap = {...ap, city: HOME_AP.city};  // route databases still say "Bangalore"
     el.classList.toggle('unknown', !ap);
     el.querySelector('b').textContent = ap ? (ap.iata || ap.icao) : '?';
     el.querySelector('span').textContent = ap ? (ap.city || ap.name) : unknownLabel;
@@ -371,8 +371,8 @@
     } else {
       f = 0.5; text = '';
     }
-    if (p.on_ground && p.category === 'arrival' && dst && dst.icao === 'VOBL') text = 'Landed at BLR';
-    else if (p.on_ground && p.category === 'departure' && o && o.icao === 'VOBL') text = 'On the ground at BLR';
+    if (p.on_ground && p.category === 'arrival' && dst && dst.icao === AP.icao) text = `Landed at ${AP.iata}`;
+    else if (p.on_ground && p.category === 'departure' && o && o.icao === AP.icao) text = `On the ground at ${AP.iata}`;
     if (entry && entry.pending && !data) text = 'Looking up route…';
     else if (disagrees) {
       warn = true;
@@ -887,7 +887,7 @@
   window.__radar = {state, map, select};
 
   map.on('load', () => {
-    clouds = Scene.createClouds(map, [VOBL.lon, VOBL.lat], ISLAND_RADIUS_M);
+    clouds = Scene.createClouds(map, [ARP.lon, ARP.lat], ISLAND_RADIUS_M);
     clouds.setPalette(PAL);
     clouds.enabled = state.clouds;
     $('toggleClouds').textContent = `Clouds: ${state.clouds ? 'on' : 'off'}`;

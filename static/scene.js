@@ -50,9 +50,9 @@
     },
   };
 
-  /** 'day' | 'dusk' | 'night' from the local time at BLR (IST, UTC+5:30). */
+  /** 'day' | 'dusk' | 'night' from the local time at the airport (its UTC offset is in the airport record). */
   function timeOfDay(date = new Date()) {
-    const h = ((date.getUTCHours() + date.getUTCMinutes() / 60 + 5.5) % 24 + 24) % 24;
+    const h = ((date.getUTCHours() + date.getUTCMinutes() / 60 + window.AIRPORT.tz.offset_min / 60) % 24 + 24) % 24;
     if (h >= 6.75 && h < 17.75) return 'day';
     if ((h >= 5.75 && h < 6.75) || (h >= 17.75 && h < 19)) return 'dusk';
     return 'night';
@@ -263,7 +263,7 @@
   // ---------------------------------------------------------------- ground handling
   // Taxiway and runway centrelines as metre segments in a 60 m grid, so a taxiing plane can be
   // placed on the nearest line (ADS-B ground positions wander 10-20 m, enough to put a jet on grass).
-  const G0 = [77.706, 13.198];
+  const G0 = window.AIRPORT.arp;
   const CELL = 60;
   const toM = (lon, lat) => [(lon - G0[0]) * mLon(G0[1]), (lat - G0[1]) * mLat];
   const toLL = (e, n) => [G0[0] + e / mLon(G0[1]), G0[1] + n / mLat];

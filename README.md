@@ -75,6 +75,14 @@ a single Web Service.
   the database has no route, and a database route that contradicts what the radar sees is flagged
   as "likely stale".
 
+## Airport record
+
+Everything specific to one airport lives in `backend/airports/<ICAO>.json` (ARP, elevation, runways with both
+ends and width, feed radius and box, METAR station, time zone, island radius, camera, terminal point).
+`GET /api/airport?ap=VOBL` serves it (no `ap`: the airport this server watches, set with `AIRPORT_ICAO`, else the
+first record). The frontend loads it in `static/boot.js` before any script runs and reads `window.AIRPORT`.
+Runway flow votes per runway end and groups ends that are used together, so any runway layout works.
+
 ## Project layout
 
 ```

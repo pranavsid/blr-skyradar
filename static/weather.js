@@ -8,7 +8,7 @@
   const canvas = document.getElementById('wxCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const FIELD = [77.706, 13.198];
+  const FIELD = window.AIRPORT.arp;
   const CLEAR_M = 8000; // visibility from which the air is clear
   const FOG_ALPHA = 0.72;
   const FIELD_FOG_M = 3500; // fog lies thickest within this of the field

@@ -19,12 +19,12 @@
   <canvas id="wxCanvas" aria-hidden="true"></canvas>
 
   <!-- Home panel (static/panel.js) -->
-  <section id="hud" class="glass panel" aria-label="BLR 3D Flight Radar">
+  <section id="hud" class="glass panel" aria-label="3D Flight Radar">
     <header class="p-head">
       <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
       <div class="p-title">
-        <h1>BLR 3D Flight Radar</h1>
-        <p class="sub">Kempegowda Intl · VOBL · <span class="p-clock" id="pClock">--:-- IST</span></p>
+        <h1 data-ap="title">3D Flight Radar</h1>
+        <p class="sub"><span data-ap="subline"></span> · <span class="p-clock" id="pClock">--:-- --</span></p>
       </div>
       <span class="p-live" id="pLive"><i></i><span id="pLiveText">Live</span></span>
       <button class="icon-btn p-collapse" id="pCollapse" aria-expanded="true" aria-controls="pBody" aria-label="Collapse panel">
@@ -84,7 +84,7 @@
         <div class="stats">
           <div class="stat">
             <span class="stat-value" id="count">–</span>
-            <span class="stat-label">aircraft in BLR TMA</span>
+            <span class="stat-label" data-ap="tma">aircraft nearby</span>
           </div>
           <div class="stat flow">
             <span class="stat-value small" id="flow">–</span>
@@ -155,7 +155,7 @@
       <div><span class="k">Vertical rate</span><span class="v" id="cVs">–</span></div>
       <div><span class="k">Track</span><span class="v" id="cTrk">–</span></div>
       <div><span class="k">Pitch / Bank</span><span class="v" id="cAtt">–</span></div>
-      <div><span class="k">From VOBL</span><span class="v" id="cDist">–</span></div>
+      <div><span class="k" data-ap="from">From airport</span><span class="v" id="cDist">–</span></div>
       <div><span class="k">Phase</span><span class="v" id="cCat">–</span></div>
     </div>
     <div class="card-foot">
@@ -171,15 +171,6 @@
   <div id="tooltip" class="hidden"></div>
   <div id="loading" class="glass">Loading 3D aircraft…</div>
 
-  <script src="/scene.js"></script>
-  <script src="/liveries.js"></script>
-  <script type="module" src="/tinymodels.js"></script>
-  <script type="module" src="/fleet3d.js"></script>
-  <script src="/motion.js"></script>
-  <script src="/ground3d.js"></script>
-  <script src="/effects.js"></script>
-  <script src="/app.js"></script>
-  <script src="/panel.js"></script>
-  <script src="/weather.js"></script>
+  <script src="/boot.js"></script>
 </body>
 </html>

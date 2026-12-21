@@ -10,7 +10,7 @@
   const mLon = (lat) => 111320 * Math.cos(lat * D2R);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 100000) / 100000; };
-  const TERMINAL = [77.7095, 13.199];
+  const TERMINAL = window.AIRPORT.scene.terminal;
   const LANDSIDE_KINDS = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link']);
 
   // ------------------------------------------------------------------ turnaround

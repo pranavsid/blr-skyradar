@@ -1,0 +1,31 @@
+{
+  "icao": "VOBL",
+  "iata": "BLR",
+  "name": "Kempegowda International Airport",
+  "short_name": "Kempegowda Intl",
+  "city": "Bengaluru",
+  "country": "India",
+  "arp": [77.706, 13.198],
+  "elevation_m": 915.0,
+  "elevation_ft": 3002,
+  "tz": {"name": "Asia/Kolkata", "offset_min": 330, "label": "IST"},
+  "runways": [
+    {"name": "09L/27R", "width_m": 45,
+     "ends": [{"id": "09L", "lon": 77.6861, "lat": 13.2072}, {"id": "27R", "lon": 77.7230, "lat": 13.2068}]},
+    {"name": "09R/27L", "width_m": 45,
+     "ends": [{"id": "09R", "lon": 77.6900, "lat": 13.1897}, {"id": "27L", "lon": 77.7269, "lat": 13.1894}]}
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {"lamin": 12.75, "lomin": 77.25, "lamax": 13.65, "lomax": 78.15}
+  },
+  "scene": {
+    "island_radius_m": 3900,
+    "ring_km": [10, 20, 30, 40],
+    "ils_length_m": 15000,
+    "camera": {"center": [77.706, 13.196], "zoom": 13.15, "pitch": 45, "bearing": -32},
+    "terminal": [77.7095, 13.199]
+  },
+  "weather": {"metar_station": "VOBL", "lat": 13.198, "lon": 77.706},
+  "demo": {"label": "09L/09R east flow", "route_ref": [13.1979, 77.7063]}
+}
