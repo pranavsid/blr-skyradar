@@ -518,7 +518,13 @@
       state.fleet = 'off';
     }
   }
-  const deckViewport = () => (overlay._deck && overlay._deck.getViewports()[0]) || null;
+  // null until deck has laid out its first frame: getViewports() asserts on a deck with no view manager yet,
+  // which happens on a slow load (the hosted site) when the animation loop starts first
+  const deckViewport = () => {
+    const d = overlay._deck;
+    if (!d || !d.viewManager) return null;
+    try { return d.getViewports()[0] || null; } catch (e) { return null; }
+  };
 
   /** Aircraft stop shrinking on screen once zoomed out: a narrowbody stays at least this many CSS pixels long. */
   const REF_LEN_M = 40;
@@ -792,6 +798,7 @@
   }
 
   function frame(ts) {
+    requestAnimationFrame(frame); // first, so one bad frame cannot stop the loop for good
     state.frame++;
     const t = now();
     const planes = [], scale = sizeScale(), onStand = standScale(scale), vp = deckViewport();
@@ -832,7 +839,6 @@
       map.jumpTo({center: [c.lng + (tl - c.lng) * k, c.lat + (tb - c.lat) * k]});
     }
     if (ts - lastCard > 200) { updateCard(); lastCard = ts; }
-    requestAnimationFrame(frame);
   }
 
   // ------------------------------------------------------------------ controls
