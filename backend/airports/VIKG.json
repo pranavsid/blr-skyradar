@@ -1,0 +1,82 @@
+{
+  "icao": "VIKG",
+  "iata": "KQH",
+  "name": "Kishangarh Airport Ajmer",
+  "short_name": "Kishangarh Ajmer",
+  "city": "Ajmer (Kishangarh)",
+  "country": "India",
+  "arp": [
+    74.812956,
+    26.591007
+  ],
+  "elevation_m": 0.0,
+  "elevation_ft": 0,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 74.805608,
+          "lat": 26.585457
+        },
+        {
+          "id": "23",
+          "lon": 74.821287,
+          "lat": 26.597519
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.141,
+      "lomin": 74.31,
+      "lamax": 27.041,
+      "lomax": 75.316
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.812956,
+        26.58952
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -73.3
+    },
+    "terminal": [
+      74.817001,
+      26.589416
+    ]
+  },
+  "weather": {
+    "metar_station": "VIKG",
+    "lat": 26.591007,
+    "lon": 74.812956
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.591007,
+      74.812956
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VOCP",
+  "iata": "CDP",
+  "name": "Kadapa Airport",
+  "short_name": "Kadapa",
+  "city": "Kadapa",
+  "country": "India",
+  "arp": [
+    78.769183,
+    14.513154
+  ],
+  "elevation_m": 131.1,
+  "elevation_ft": 430,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "11/29",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "11",
+          "lon": 78.768097,
+          "lat": 14.5115
+        },
+        {
+          "id": "29",
+          "lon": 78.777496,
+          "lat": 14.5084
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 14.063,
+      "lomin": 78.304,
+      "lamax": 14.963,
+      "lomax": 79.234
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.769183,
+        14.511718
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -13.8
+    },
+    "terminal": [
+      78.768004,
+      14.518361
+    ]
+  },
+  "weather": {
+    "metar_station": "VOCP",
+    "lat": 14.513154,
+    "lon": 78.769183
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      14.513154,
+      78.769183
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

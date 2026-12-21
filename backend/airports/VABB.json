@@ -1,0 +1,98 @@
+{
+  "icao": "VABB",
+  "iata": "BOM",
+  "name": "Chhatrapati Shivaji Maharaj International Airport",
+  "short_name": "Chhatrapati Shivaji Maharaj Intl",
+  "city": "Mumbai",
+  "country": "India",
+  "arp": [
+    72.867897,
+    19.088699
+  ],
+  "elevation_m": 11.9,
+  "elevation_ft": 39,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 60,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 72.848,
+          "lat": 19.0884
+        },
+        {
+          "id": "27",
+          "lon": 72.881104,
+          "lat": 19.0889
+        }
+      ]
+    },
+    {
+      "name": "14/32",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 72.8573,
+          "lat": 19.098499
+        },
+        {
+          "id": "32",
+          "lon": 72.877197,
+          "lat": 19.080099
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 18.639,
+      "lomin": 72.392,
+      "lamax": 19.539,
+      "lomax": 73.344
+    }
+  },
+  "scene": {
+    "island_radius_m": 3900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        72.867897,
+        19.086699
+      ],
+      "zoom": 13.15,
+      "pitch": 45,
+      "bearing": -33.5
+    },
+    "terminal": [
+      72.874079,
+      19.096666
+    ]
+  },
+  "weather": {
+    "metar_station": "VABB",
+    "lat": 19.088699,
+    "lon": 72.867897
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      19.088699,
+      72.867897
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

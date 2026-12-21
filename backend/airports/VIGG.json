@@ -1,0 +1,82 @@
+{
+  "icao": "VIGG",
+  "iata": "DHM",
+  "name": "Kangra Airport",
+  "short_name": "Kangra",
+  "city": "Kangra",
+  "country": "India",
+  "arp": [
+    76.263018,
+    32.164902
+  ],
+  "elevation_m": 769.6,
+  "elevation_ft": 2525,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "15/33",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "15",
+          "lon": 76.259399,
+          "lat": 32.170502
+        },
+        {
+          "id": "33",
+          "lon": 76.267403,
+          "lat": 32.159801
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 31.715,
+      "lomin": 75.731,
+      "lamax": 32.615,
+      "lomax": 76.795
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.263018,
+        32.16362
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": 25.1
+    },
+    "terminal": [
+      76.26005,
+      32.164945
+    ]
+  },
+  "weather": {
+    "metar_station": "VIGG",
+    "lat": 32.164902,
+    "lon": 76.263018
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      32.164902,
+      76.263018
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

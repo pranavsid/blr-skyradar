@@ -1,0 +1,82 @@
+{
+  "icao": "VIDN",
+  "iata": "DED",
+  "name": "Dehradun Jolly Grant Airport",
+  "short_name": "Dehradun Jolly Grant",
+  "city": "Dehradun (Jauligrant)",
+  "country": "India",
+  "arp": [
+    78.176651,
+    30.189243
+  ],
+  "elevation_m": 558.1,
+  "elevation_ft": 1831,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 78.1745,
+          "lat": 30.188801
+        },
+        {
+          "id": "26",
+          "lon": 78.185997,
+          "lat": 30.190599
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 29.739,
+      "lomin": 77.656,
+      "lamax": 30.639,
+      "lomax": 78.697
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.176651,
+        30.187858
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -42.9
+    },
+    "terminal": [
+      78.192783,
+      30.195065
+    ]
+  },
+  "weather": {
+    "metar_station": "VIDN",
+    "lat": 30.189243,
+    "lon": 78.176651
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      30.189243,
+      78.176651
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -57,9 +57,15 @@
     const dir = resp.flow?.direction;
     const runways = arr && dep ? (arr === dep ? `Landing and taking off on ${arr}` : `Landing on ${arr}, taking off from ${dep}`)
       : arr ? `Landing on ${arr}` : dep ? `Taking off from ${dep}`
-      : dir ? `Likely landing and taking off towards the ${dir === '27' ? 'west' : 'east'}` : null;
+      : dir ? `Likely landing and taking off towards the ${towards(dir)}` : null;
     const count = `${moving} aircraft moving${parked ? `, ${parked} parked` : ''}`;
     return `${[runways, count].filter(Boolean).join(' · ')}.`;
+  }
+
+  /** 'east' for the flow group whose key is `dir` ('09' at BLR), from the airport record. */
+  function towards(dir) {
+    const g = (window.AIRPORT.flow_groups || []).find((x) => x.key === dir);
+    return g ? g.word.replace(/bound$/, '') : `runway ${dir}`;
   }
 
   function renderTraffic() {
@@ -243,6 +249,13 @@
     $('pFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   }
 
+  // A map preview (an airport this server does not watch) has no stats or weather yet: ask for none.
+  if (!window.AIRPORT.watched) {
+    $('pLive').className = 'p-live demo';
+    $('pLiveText').textContent = 'Preview';
+    $('pLiveLine').textContent = 'Map preview. Live aircraft, weather and stats are not on for this airport yet.';
+    return;
+  }
   fetchStats();
   fetchWeather();
   setInterval(fetchStats, STATS_MS);

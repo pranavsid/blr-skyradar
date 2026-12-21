@@ -1,0 +1,82 @@
+{
+  "icao": "VEKU",
+  "iata": "IXS",
+  "name": "Silchar Airport",
+  "short_name": "Silchar",
+  "city": "Silchar",
+  "country": "India",
+  "arp": [
+    92.978699,
+    24.912901
+  ],
+  "elevation_m": 107.3,
+  "elevation_ft": 352,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 92.971199,
+          "lat": 24.9084
+        },
+        {
+          "id": "24",
+          "lon": 92.986298,
+          "lat": 24.9174
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 24.463,
+      "lomin": 92.483,
+      "lamax": 25.363,
+      "lomax": 93.475
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        92.978699,
+        24.911516
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -65.9
+    },
+    "terminal": [
+      92.97958,
+      24.915939
+    ]
+  },
+  "weather": {
+    "metar_station": "VEKU",
+    "lat": 24.912901,
+    "lon": 92.978699
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      24.912901,
+      92.978699
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

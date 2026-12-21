@@ -1,0 +1,114 @@
+{
+  "icao": "VEDG",
+  "iata": "RDP",
+  "name": "Kazi Nazrul Islam Airport",
+  "short_name": "Kazi Nazrul Islam",
+  "city": "Durgapur",
+  "country": "India",
+  "arp": [
+    87.243,
+    23.6225
+  ],
+  "elevation_m": 91.4,
+  "elevation_ft": 300,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "16/34",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "16",
+          "lon": 87.237944,
+          "lat": 23.634191
+        },
+        {
+          "id": "34",
+          "lon": 87.248055,
+          "lat": 23.61081
+        }
+      ]
+    },
+    {
+      "name": "04/22",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 87.220588,
+          "lat": 23.590148
+        },
+        {
+          "id": "22",
+          "lon": 87.229796,
+          "lat": 23.600071
+        }
+      ]
+    },
+    {
+      "name": "14/32",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 87.218579,
+          "lat": 23.600055
+        },
+        {
+          "id": "32",
+          "lon": 87.230582,
+          "lat": 23.588085
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 23.172,
+      "lomin": 86.752,
+      "lamax": 24.072,
+      "lomax": 87.734
+    }
+  },
+  "scene": {
+    "island_radius_m": 6100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        87.243,
+        23.619372
+      ],
+      "zoom": 12.5,
+      "pitch": 45,
+      "bearing": 35.8
+    },
+    "terminal": [
+      87.240185,
+      23.617863
+    ]
+  },
+  "weather": {
+    "metar_station": "VEDG",
+    "lat": 23.6225,
+    "lon": 87.243
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.6225,
+      87.243
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VAAU",
+  "iata": "IXU",
+  "name": "Aurangabad Airport",
+  "short_name": "Aurangabad",
+  "city": "Aurangabad",
+  "country": "India",
+  "arp": [
+    75.396312,
+    19.862875
+  ],
+  "elevation_m": 582.5,
+  "elevation_ft": 1911,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 75.38195,
+          "lat": 19.8629
+        },
+        {
+          "id": "27",
+          "lon": 75.40905,
+          "lat": 19.863159
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 19.413,
+      "lomin": 74.918,
+      "lamax": 20.313,
+      "lomax": 75.875
+    }
+  },
+  "scene": {
+    "island_radius_m": 3300,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.396312,
+        19.861183
+      ],
+      "zoom": 13.39,
+      "pitch": 45,
+      "bearing": -33.2
+    },
+    "terminal": [
+      75.397239,
+      19.866168
+    ]
+  },
+  "weather": {
+    "metar_station": "VAAU",
+    "lat": 19.862875,
+    "lon": 75.396312
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      19.862875,
+      75.396312
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,98 @@
+{
+  "icao": "VECC",
+  "iata": "CCU",
+  "name": "Netaji Subhash Chandra Bose International Airport",
+  "short_name": "Netaji Subhash Chandra Bose Intl",
+  "city": "Kolkata",
+  "country": "India",
+  "arp": [
+    88.44765,
+    22.654012
+  ],
+  "elevation_m": 4.9,
+  "elevation_ft": 16,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "01L/19R",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "01L",
+          "lon": 88.444,
+          "lat": 22.6402
+        },
+        {
+          "id": "19R",
+          "lon": 88.446503,
+          "lat": 22.661699
+        }
+      ]
+    },
+    {
+      "name": "01R/19L",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "01R",
+          "lon": 88.446297,
+          "lat": 22.6422
+        },
+        {
+          "id": "19L",
+          "lon": 88.450104,
+          "lat": 22.674801
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.204,
+      "lomin": 87.96,
+      "lamax": 23.104,
+      "lomax": 88.935
+    }
+  },
+  "scene": {
+    "island_radius_m": 4100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        88.44765,
+        22.651909
+      ],
+      "zoom": 13.08,
+      "pitch": 45,
+      "bearing": -116.4
+    },
+    "terminal": [
+      88.439086,
+      22.641822
+    ]
+  },
+  "weather": {
+    "metar_station": "VECC",
+    "lat": 22.654012,
+    "lon": 88.44765
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      22.654012,
+      88.44765
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

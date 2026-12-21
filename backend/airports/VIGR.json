@@ -1,0 +1,82 @@
+{
+  "icao": "VIGR",
+  "iata": "GWL",
+  "name": "Gwalior Airport",
+  "short_name": "Gwalior",
+  "city": "Gwalior",
+  "country": "India",
+  "arp": [
+    78.227798,
+    26.293301
+  ],
+  "elevation_m": 188.1,
+  "elevation_ft": 617,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06L/24R",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "06L",
+          "lon": 78.215797,
+          "lat": 26.2873
+        },
+        {
+          "id": "24R",
+          "lon": 78.2397,
+          "lat": 26.2994
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.843,
+      "lomin": 77.726,
+      "lamax": 26.743,
+      "lomax": 78.73
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.227798,
+        26.29166
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -62.1
+    },
+    "terminal": [
+      78.217205,
+      26.285491
+    ]
+  },
+  "weather": {
+    "metar_station": "VIGR",
+    "lat": 26.293301,
+    "lon": 78.227798
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.293301,
+      78.227798
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

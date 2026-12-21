@@ -1,0 +1,82 @@
+{
+  "icao": "VAUD",
+  "iata": "UDR",
+  "name": "Maharana Pratap Airport",
+  "short_name": "Maharana Pratap",
+  "city": "Udaipur",
+  "country": "India",
+  "arp": [
+    73.896103,
+    24.617701
+  ],
+  "elevation_m": 513.3,
+  "elevation_ft": 1684,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 73.884903,
+          "lat": 24.616199
+        },
+        {
+          "id": "26",
+          "lon": 73.907303,
+          "lat": 24.6192
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 24.168,
+      "lomin": 73.401,
+      "lamax": 25.068,
+      "lomax": 74.391
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.896103,
+        24.616214
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -41.0
+    },
+    "terminal": [
+      73.890371,
+      24.619812
+    ]
+  },
+  "weather": {
+    "metar_station": "VAUD",
+    "lat": 24.617701,
+    "lon": 73.896103
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      24.617701,
+      73.896103
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

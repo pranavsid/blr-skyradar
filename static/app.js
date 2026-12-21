@@ -230,6 +230,13 @@
       clearTimeout(timer);
     }
   }
+  /** An airport this server does not watch is a map preview: no traffic is asked for, so no feed quota is spent. */
+  function showPreview() {
+    setSource('', `Map preview of ${AP.iata} · live traffic, weather and stats are not on for this airport yet`);
+    const banner = $('fallbackBanner');
+    banner.textContent = `Map preview: ${AP.name}. Live aircraft, weather and stats are not on for this airport yet.`;
+    banner.classList.remove('hidden');
+  }
   let pollTimer = null;
   function schedulePolling() {
     clearInterval(pollTimer);
@@ -851,6 +858,7 @@
     history.replaceState(null, '', u);
     state.planes.clear();
     deselect();
+    if (!AP.watched) return; // a map preview has no traffic, demo or live
     setSource('', state.mode === 'demo' ? 'Starting demo simulation…' : 'Connecting to live ADS-B…');
     schedulePolling();
   });
@@ -894,7 +902,8 @@
     clouds.enabled = state.clouds;
     $('toggleClouds').textContent = `Clouds: ${state.clouds ? 'on' : 'off'}`;
     applyPalette(true, false); // the map was created with this style already
-    schedulePolling();
+    if (AP.watched) schedulePolling();
+    else showPreview();
     requestAnimationFrame(frame);
   });
   setTimeout(() => $('loading').classList.add('hidden'), 8000);

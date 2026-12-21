@@ -1,0 +1,98 @@
+{
+  "icao": "VEBS",
+  "iata": "BBI",
+  "name": "Biju Patnaik International Airport",
+  "short_name": "Biju Patnaik Intl",
+  "city": "Bhubaneswar",
+  "country": "India",
+  "arp": [
+    85.814747,
+    20.251021
+  ],
+  "elevation_m": 42.1,
+  "elevation_ft": 138,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 85.812302,
+          "lat": 20.2402
+        },
+        {
+          "id": "23",
+          "lon": 85.823196,
+          "lat": 20.2484
+        }
+      ]
+    },
+    {
+      "name": "14/32",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 85.8078,
+          "lat": 20.2572
+        },
+        {
+          "id": "32",
+          "lon": 85.820503,
+          "lat": 20.2409
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 19.801,
+      "lomin": 85.335,
+      "lamax": 20.701,
+      "lomax": 86.294
+    }
+  },
+  "scene": {
+    "island_radius_m": 3100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        85.814747,
+        20.249431
+      ],
+      "zoom": 13.48,
+      "pitch": 45,
+      "bearing": 21.2
+    },
+    "terminal": [
+      85.816836,
+      20.252883
+    ]
+  },
+  "weather": {
+    "metar_station": "VEBS",
+    "lat": 20.251021,
+    "lon": 85.814747
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      20.251021,
+      85.814747
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

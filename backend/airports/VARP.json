@@ -1,0 +1,82 @@
+{
+  "icao": "VARP",
+  "iata": "RPR",
+  "name": "Swami Vivekananda Airport",
+  "short_name": "Swami Vivekananda",
+  "city": "Raipur",
+  "country": "India",
+  "arp": [
+    81.7388,
+    21.180401
+  ],
+  "elevation_m": 317.3,
+  "elevation_ft": 1041,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 81.730797,
+          "lat": 21.1758
+        },
+        {
+          "id": "24",
+          "lon": 81.746803,
+          "lat": 21.184999
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 20.73,
+      "lomin": 81.256,
+      "lamax": 21.63,
+      "lomax": 82.221
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        81.7388,
+        21.178965
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -64.2
+    },
+    "terminal": [
+      81.739997,
+      21.184027
+    ]
+  },
+  "weather": {
+    "metar_station": "VARP",
+    "lat": 21.180401,
+    "lon": 81.7388
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.180401,
+      81.7388
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

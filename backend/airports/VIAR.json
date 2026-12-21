@@ -1,0 +1,82 @@
+{
+  "icao": "VIAR",
+  "iata": "ATQ",
+  "name": "Sri Guru Ram Das Ji International Airport",
+  "short_name": "Sri Guru Ram Das Ji Intl",
+  "city": "Amritsar",
+  "country": "India",
+  "arp": [
+    74.797302,
+    31.7096
+  ],
+  "elevation_m": 230.4,
+  "elevation_ft": 756,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "16/34",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "16",
+          "lon": 74.790604,
+          "lat": 31.723301
+        },
+        {
+          "id": "34",
+          "lon": 74.803902,
+          "lat": 31.6959
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 31.26,
+      "lomin": 74.268,
+      "lamax": 32.16,
+      "lomax": 75.326
+    }
+  },
+  "scene": {
+    "island_radius_m": 3500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.797302,
+        31.707805
+      ],
+      "zoom": 13.31,
+      "pitch": 45,
+      "bearing": 35.0
+    },
+    "terminal": [
+      74.806153,
+      31.705476
+    ]
+  },
+  "weather": {
+    "metar_station": "VIAR",
+    "lat": 31.7096,
+    "lon": 74.797302
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      31.7096,
+      74.797302
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VICG",
+  "iata": "IXC",
+  "name": "Shaheed Bhagat Singh International Airport",
+  "short_name": "Shaheed Bhagat Singh Intl",
+  "city": "Chandigarh",
+  "country": "India",
+  "arp": [
+    76.788498,
+    30.6735
+  ],
+  "elevation_m": 308.5,
+  "elevation_ft": 1012,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "11/29",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "11",
+          "lon": 76.775497,
+          "lat": 30.678499
+        },
+        {
+          "id": "29",
+          "lon": 76.801598,
+          "lat": 30.6684
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 30.224,
+      "lomin": 76.265,
+      "lamax": 31.123,
+      "lomax": 77.312
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.788498,
+        30.671859
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -8.4
+    },
+    "terminal": [
+      76.786393,
+      30.668485
+    ]
+  },
+  "weather": {
+    "metar_station": "VICG",
+    "lat": 30.6735,
+    "lon": 76.788498
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      30.6735,
+      76.788498
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

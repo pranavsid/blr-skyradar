@@ -1,0 +1,82 @@
+{
+  "icao": "VASD",
+  "iata": "SAG",
+  "name": "Shirdi International Airport",
+  "short_name": "Shirdi Intl",
+  "city": "Kakadi",
+  "country": "India",
+  "arp": [
+    74.373655,
+    19.689211
+  ],
+  "elevation_m": 587.0,
+  "elevation_ft": 1926,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 74.365168,
+          "lat": 19.688496
+        },
+        {
+          "id": "27",
+          "lon": 74.388857,
+          "lat": 19.689142
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 19.239,
+      "lomin": 73.896,
+      "lamax": 20.139,
+      "lomax": 74.852
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.373655,
+        19.687467
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -34.3
+    },
+    "terminal": [
+      74.394644,
+      19.694106
+    ]
+  },
+  "weather": {
+    "metar_station": "VASD",
+    "lat": 19.689211,
+    "lon": 74.373655
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      19.689211,
+      74.373655
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

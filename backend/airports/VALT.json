@@ -1,0 +1,82 @@
+{
+  "icao": "VALT",
+  "iata": "LTU",
+  "name": "Murod Kond Airport",
+  "short_name": "Murod Kond",
+  "city": "Latur",
+  "country": "India",
+  "arp": [
+    76.464699,
+    18.411501
+  ],
+  "elevation_m": 651.1,
+  "elevation_ft": 2136,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 76.458801,
+          "lat": 18.4069
+        },
+        {
+          "id": "23",
+          "lon": 76.470596,
+          "lat": 18.416
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 17.962,
+      "lomin": 75.99,
+      "lamax": 18.862,
+      "lomax": 76.939
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.464699,
+        18.410168
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": -71.7
+    },
+    "terminal": [
+      76.466244,
+      18.409627
+    ]
+  },
+  "weather": {
+    "metar_station": "VALT",
+    "lat": 18.411501,
+    "lon": 76.464699
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      18.411501,
+      76.464699
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,98 @@
+{
+  "icao": "VAJM",
+  "iata": "JGA",
+  "name": "Jamnagar Airport",
+  "short_name": "Jamnagar",
+  "city": "Jamnagar",
+  "country": "India",
+  "arp": [
+    70.012604,
+    22.4655
+  ],
+  "elevation_m": 21.0,
+  "elevation_ft": 69,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 69.996399,
+          "lat": 22.4573
+        },
+        {
+          "id": "24",
+          "lon": 70.017799,
+          "lat": 22.4681
+        }
+      ]
+    },
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 70.000801,
+          "lat": 22.471001
+        },
+        {
+          "id": "30",
+          "lon": 70.022499,
+          "lat": 22.460899
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.015,
+      "lomin": 69.526,
+      "lamax": 22.915,
+      "lomax": 70.5
+    }
+  },
+  "scene": {
+    "island_radius_m": 3700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        70.012604,
+        22.463603
+      ],
+      "zoom": 13.23,
+      "pitch": 45,
+      "bearing": -61.2
+    },
+    "terminal": [
+      70.01591,
+      22.46081
+    ]
+  },
+  "weather": {
+    "metar_station": "VAJM",
+    "lat": 22.4655,
+    "lon": 70.012604
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      22.4655,
+      70.012604
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

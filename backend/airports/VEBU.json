@@ -1,0 +1,82 @@
+{
+  "icao": "VEBU",
+  "iata": "PAB",
+  "name": "Bilaspur Airport",
+  "short_name": "Bilaspur",
+  "city": "Bilaspur",
+  "country": "India",
+  "arp": [
+    82.111,
+    21.9884
+  ],
+  "elevation_m": 274.0,
+  "elevation_ft": 899,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "17/35",
+      "width_m": 25,
+      "ends": [
+        {
+          "id": "17",
+          "lon": 82.109497,
+          "lat": 21.995199
+        },
+        {
+          "id": "35",
+          "lon": 82.112503,
+          "lat": 21.9816
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 21.538,
+      "lomin": 81.626,
+      "lamax": 22.438,
+      "lomax": 82.596
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        82.111,
+        21.987067
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": 45.8
+    },
+    "terminal": [
+      82.114714,
+      21.994784
+    ]
+  },
+  "weather": {
+    "metar_station": "VEBU",
+    "lat": 21.9884,
+    "lon": 82.111
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.9884,
+      82.111
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

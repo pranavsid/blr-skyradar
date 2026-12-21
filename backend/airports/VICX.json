@@ -1,0 +1,82 @@
+{
+  "icao": "VICX",
+  "iata": "KNU",
+  "name": "Kanpur Airport",
+  "short_name": "Kanpur",
+  "city": "Kanpur",
+  "country": "India",
+  "arp": [
+    80.410103,
+    26.404301
+  ],
+  "elevation_m": 125.0,
+  "elevation_ft": 410,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 80.400101,
+          "lat": 26.4041
+        },
+        {
+          "id": "27",
+          "lon": 80.428299,
+          "lat": 26.4046
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.954,
+      "lomin": 79.908,
+      "lamax": 26.854,
+      "lomax": 80.913
+    }
+  },
+  "scene": {
+    "island_radius_m": 3600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        80.410103,
+        26.402455
+      ],
+      "zoom": 13.27,
+      "pitch": 45,
+      "bearing": -33.7
+    },
+    "terminal": [
+      80.367538,
+      26.438814
+    ]
+  },
+  "weather": {
+    "metar_station": "VICX",
+    "lat": 26.404301,
+    "lon": 80.410103
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.404301,
+      80.410103
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VERC",
+  "iata": "IXR",
+  "name": "Birsa Munda Airport",
+  "short_name": "Birsa Munda",
+  "city": "Ranchi",
+  "country": "India",
+  "arp": [
+    85.321701,
+    23.314301
+  ],
+  "elevation_m": 654.7,
+  "elevation_ft": 2148,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "13/31",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "13",
+          "lon": 85.3116,
+          "lat": 23.3225
+        },
+        {
+          "id": "31",
+          "lon": 85.331802,
+          "lat": 23.306801
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.864,
+      "lomin": 84.832,
+      "lamax": 23.764,
+      "lomax": 85.812
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        85.321701,
+        23.31266
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": 7.6
+    },
+    "terminal": [
+      85.325236,
+      23.317245
+    ]
+  },
+  "weather": {
+    "metar_station": "VERC",
+    "lat": 23.314301,
+    "lon": 85.321701
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.314301,
+      85.321701
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

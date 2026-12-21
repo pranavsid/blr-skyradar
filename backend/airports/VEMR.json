@@ -1,0 +1,82 @@
+{
+  "icao": "VEMR",
+  "iata": "DMU",
+  "name": "Dimapur Airport",
+  "short_name": "Dimapur",
+  "city": "Dimapur",
+  "country": "India",
+  "arp": [
+    93.771103,
+    25.8839
+  ],
+  "elevation_m": 148.4,
+  "elevation_ft": 487,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 93.761497,
+          "lat": 25.8888
+        },
+        {
+          "id": "30",
+          "lon": 93.7817,
+          "lat": 25.879101
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.434,
+      "lomin": 93.271,
+      "lamax": 26.334,
+      "lomax": 94.271
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        93.771103,
+        25.882362
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -4.5
+    },
+    "terminal": [
+      93.773147,
+      25.880119
+    ]
+  },
+  "weather": {
+    "metar_station": "VEMR",
+    "lat": 25.8839,
+    "lon": 93.771103
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      25.8839,
+      93.771103
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

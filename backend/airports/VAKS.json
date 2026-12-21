@@ -1,0 +1,82 @@
+{
+  "icao": "VAKS",
+  "iata": "IXK",
+  "name": "Keshod Airport",
+  "short_name": "Keshod",
+  "city": "Keshod",
+  "country": "India",
+  "arp": [
+    70.270401,
+    21.317101
+  ],
+  "elevation_m": 50.9,
+  "elevation_ft": 167,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 70.265297,
+          "lat": 21.313101
+        },
+        {
+          "id": "23",
+          "lon": 70.275497,
+          "lat": 21.3211
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 20.867,
+      "lomin": 69.787,
+      "lamax": 21.767,
+      "lomax": 70.753
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        70.270401,
+        21.315819
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": -72.7
+    },
+    "terminal": [
+      70.267065,
+      21.318047
+    ]
+  },
+  "weather": {
+    "metar_station": "VAKS",
+    "lat": 21.317101,
+    "lon": 70.270401
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.317101,
+      70.270401
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

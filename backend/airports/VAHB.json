@@ -1,0 +1,82 @@
+{
+  "icao": "VAHB",
+  "iata": "HBX",
+  "name": "Hubballi Airport",
+  "short_name": "Hubballi",
+  "city": "Hubballi",
+  "country": "India",
+  "arp": [
+    75.082096,
+    15.361084
+  ],
+  "elevation_m": 661.7,
+  "elevation_ft": 2171,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 75.077103,
+          "lat": 15.3608
+        },
+        {
+          "id": "26",
+          "lon": 75.092598,
+          "lat": 15.3627
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 14.911,
+      "lomin": 74.615,
+      "lamax": 15.811,
+      "lomax": 75.549
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.082096,
+        15.359597
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -39.8
+    },
+    "terminal": [
+      75.084552,
+      15.357117
+    ]
+  },
+  "weather": {
+    "metar_station": "VAHB",
+    "lat": 15.361084,
+    "lon": 75.082096
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      15.361084,
+      75.082096
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

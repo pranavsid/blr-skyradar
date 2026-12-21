@@ -2,7 +2,7 @@
 // and traffic that is made up (apron buses, ops cars and baggage tractors airside; cars on the roads round the
 // terminal) so the airport looks worked. Drawn by fleet3d.js with the Tiny BLR vehicle models (notacp/tiny-blr,
 // GPL-2.0-or-later); the turnaround's choreography follows its public/shared turnaround spots (aircraft3d.js
-// buildService). Roads: static/roads.json, © OpenStreetMap contributors (ODbL).
+// buildService). Roads: the airport's map (Scene.mapData), © OpenStreetMap contributors (ODbL).
 // This file is a derived work of Tiny BLR, distributed under the same licence (GPL-2.0-or-later).
 (function () {
   const D2R = Math.PI / 180;
@@ -281,7 +281,7 @@
   let loading = null;
   function load() {
     if (loading) return;
-    loading = Promise.all([fetch('/roads.json').then((r) => r.json()), window.Scene ? Scene.ready : null]).then(([roads]) => {
+    loading = Promise.all([Scene.mapData.then((m) => (m && m.roads) || {roads: []}), Scene.ready]).then(([roads]) => {
       const j = Scene.osm || {};
       net = buildNet(roads.roads || [], j.aprons || [], headOfStand(j));
       spawn();
@@ -297,7 +297,7 @@
     const t = performance.now();
     const dt = lastT ? clamp((t - lastT) / 1000, 0, 0.25) : 0;
     lastT = t;
-    if (t - busFetch > 30000) { busFetch = t; pollBuses(mode); }
+    if (window.AIRPORT.watched && t - busFetch > 30000) { busFetch = t; pollBuses(mode); }
     const out = [];
     if (!net) return out;
     const add = (veh, x, y, hdg, minPx, cap, extra) => {

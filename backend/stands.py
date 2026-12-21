@@ -1,4 +1,4 @@
-"""Aircraft stands at VOBL from the OpenStreetMap extract (static/airport.json), and which way a parked aircraft faces.
+"""Aircraft stands at the airport from its OpenStreetMap map (backend/airports/<ICAO>.map.json.gz), and which way a parked aircraft faces.
 
 OSM maps the stands as points only. An aircraft is parked nose in, its tail to the taxilane it was pushed back onto,
 so each stand's heading points from the nearest taxiway centreline through the stand.
@@ -11,9 +11,9 @@ import math
 import pathlib
 from dataclasses import dataclass
 
-from .geo import from_enu, to_enu
+from . import airport
+from .geo import AP, from_enu, to_enu
 
-AIRPORT_JSON = pathlib.Path(__file__).resolve().parent.parent / "static" / "airport.json"
 
 
 @dataclass(frozen=True)
@@ -41,10 +41,11 @@ def _nearest_on_segments(e, n, segs):
     return best
 
 
-def load(path: pathlib.Path = AIRPORT_JSON) -> list[Stand]:
+def load(path: pathlib.Path | None = None) -> list[Stand]:
+    """Stands from an airport.json-shaped file at `path`, or from the active airport's map."""
     try:
-        j = json.loads(path.read_text())
-    except (OSError, ValueError):
+        j = json.loads(path.read_text()) if path else airport.map_data(AP.icao)["airport"]
+    except (OSError, ValueError, KeyError):
         return []
     segs = []
     for tw in j.get("taxiways", []):

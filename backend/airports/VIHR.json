@@ -1,0 +1,82 @@
+{
+  "icao": "VIHR",
+  "iata": "HSS",
+  "name": "Maharaja Agrasen International Airport",
+  "short_name": "Maharaja Agrasen Intl",
+  "city": "Hisar",
+  "country": "India",
+  "arp": [
+    75.74142,
+    29.186065
+  ],
+  "elevation_m": 213.4,
+  "elevation_ft": 700,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "12/30",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 75.749901,
+          "lat": 29.182199
+        },
+        {
+          "id": "30",
+          "lon": 75.760696,
+          "lat": 29.176701
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 28.736,
+      "lomin": 75.226,
+      "lamax": 29.636,
+      "lomax": 76.257
+    }
+  },
+  "scene": {
+    "island_radius_m": 3900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.74142,
+        29.184065
+      ],
+      "zoom": 13.15,
+      "pitch": 45,
+      "bearing": -2.3
+    },
+    "terminal": [
+      75.74142,
+      29.186065
+    ]
+  },
+  "weather": {
+    "metar_station": "VIHR",
+    "lat": 29.186065,
+    "lon": 75.74142
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      29.186065,
+      75.74142
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

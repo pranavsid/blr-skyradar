@@ -1,0 +1,98 @@
+{
+  "icao": "VOMM",
+  "iata": "MAA",
+  "name": "Chennai International Airport",
+  "short_name": "Chennai Intl",
+  "city": "Chennai",
+  "country": "India",
+  "arp": [
+    80.169296,
+    12.990005
+  ],
+  "elevation_m": 15.8,
+  "elevation_ft": 52,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 80.153,
+          "lat": 12.9841
+        },
+        {
+          "id": "25",
+          "lon": 80.184402,
+          "lat": 12.996
+        }
+      ]
+    },
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 80.165802,
+          "lat": 13.0019
+        },
+        {
+          "id": "30",
+          "lon": 80.182503,
+          "lat": 12.9934
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 12.54,
+      "lomin": 79.707,
+      "lamax": 13.44,
+      "lomax": 80.631
+    }
+  },
+  "scene": {
+    "island_radius_m": 3700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        80.169296,
+        12.988108
+      ],
+      "zoom": 13.23,
+      "pitch": 45,
+      "bearing": -53.9
+    },
+    "terminal": [
+      80.164237,
+      12.983356
+    ]
+  },
+  "weather": {
+    "metar_station": "VOMM",
+    "lat": 12.990005,
+    "lon": 80.169296
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      12.990005,
+      80.169296
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

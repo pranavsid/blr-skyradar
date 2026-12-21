@@ -1,0 +1,82 @@
+{
+  "icao": "VEGT",
+  "iata": "GAU",
+  "name": "Lokpriya Gopinath Bordoloi International Airport",
+  "short_name": "Lokpriya Gopinath Bordoloi Intl",
+  "city": "Guwahati",
+  "country": "India",
+  "arp": [
+    91.585226,
+    26.106654
+  ],
+  "elevation_m": 49.4,
+  "elevation_ft": 162,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "02/20",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "02",
+          "lon": 91.580597,
+          "lat": 26.0947
+        },
+        {
+          "id": "20",
+          "lon": 91.591202,
+          "lat": 26.1175
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.657,
+      "lomin": 91.084,
+      "lamax": 26.557,
+      "lomax": 92.086
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        91.585226,
+        26.105013
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -99.9
+    },
+    "terminal": [
+      91.599099,
+      26.121031
+    ]
+  },
+  "weather": {
+    "metar_station": "VEGT",
+    "lat": 26.106654,
+    "lon": 91.585226
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.106654,
+      91.585226
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

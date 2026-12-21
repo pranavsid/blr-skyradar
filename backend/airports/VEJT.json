@@ -1,0 +1,82 @@
+{
+  "icao": "VEJT",
+  "iata": "JRH",
+  "name": "Jorhat Airport",
+  "short_name": "Jorhat",
+  "city": "Jorhat",
+  "country": "India",
+  "arp": [
+    94.175416,
+    26.730456
+  ],
+  "elevation_m": 94.8,
+  "elevation_ft": 311,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 94.165802,
+          "lat": 26.7227
+        },
+        {
+          "id": "22",
+          "lon": 94.185204,
+          "lat": 26.7404
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.28,
+      "lomin": 93.672,
+      "lamax": 27.18,
+      "lomax": 94.679
+    }
+  },
+  "scene": {
+    "island_radius_m": 3300,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        94.175416,
+        26.728764
+      ],
+      "zoom": 13.39,
+      "pitch": 45,
+      "bearing": -78.2
+    },
+    "terminal": [
+      94.184735,
+      26.734773
+    ]
+  },
+  "weather": {
+    "metar_station": "VEJT",
+    "lat": 26.730456,
+    "lon": 94.175416
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.730456,
+      94.175416
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

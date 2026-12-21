@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import logging
 import os
 import time
@@ -23,9 +24,9 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -418,6 +419,19 @@ async def airport_record(ap: str | None = Query(None, min_length=4, max_length=4
         return airports.public(ap)
     except airports.UnknownAirport:
         raise HTTPException(404, f"No airport record for {ap}. Available: {', '.join(airports.ids())}")
+
+
+@app.get("/api/airport/map")
+async def airport_map(request: Request, ap: str = Query(..., min_length=4, max_length=4)):
+    """The airport's map (OSM geometry and roads), sent gzipped as stored; it changes only when rebuilt."""
+    try:
+        body = airports.map_gz(ap)
+    except airports.UnknownAirport:
+        raise HTTPException(404, f"No map for {ap}")
+    headers = {"Cache-Control": "public, max-age=3600", "Vary": "Accept-Encoding"}
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return Response(gzip.decompress(body), media_type="application/json", headers=headers)
+    return Response(body, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
 
 
 @app.get("/api/traffic", response_model=TrafficResponse)

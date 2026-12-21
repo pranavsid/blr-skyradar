@@ -1,0 +1,82 @@
+{
+  "icao": "VOPC",
+  "iata": "PNY",
+  "name": "Pondicherry Airport",
+  "short_name": "Pondicherry",
+  "city": "Puducherry (Pondicherry)",
+  "country": "India",
+  "arp": [
+    79.812,
+    11.968
+  ],
+  "elevation_m": 40.8,
+  "elevation_ft": 134,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 79.804901,
+          "lat": 11.9667
+        },
+        {
+          "id": "25",
+          "lon": 79.815201,
+          "lat": 11.9707
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 11.518,
+      "lomin": 79.352,
+      "lamax": 12.418,
+      "lomax": 80.272
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        79.812,
+        11.966667
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": -54.3
+    },
+    "terminal": [
+      79.814901,
+      11.965672
+    ]
+  },
+  "weather": {
+    "metar_station": "VOPC",
+    "lat": 11.968,
+    "lon": 79.812
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      11.968,
+      79.812
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

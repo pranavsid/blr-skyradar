@@ -1,0 +1,82 @@
+{
+  "icao": "VAKE",
+  "iata": "IXY",
+  "name": "Kandla Airport",
+  "short_name": "Kandla",
+  "city": "Kandla",
+  "country": "India",
+  "arp": [
+    70.100304,
+    23.1127
+  ],
+  "elevation_m": 29.3,
+  "elevation_ft": 96,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 29,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 70.094597,
+          "lat": 23.108299
+        },
+        {
+          "id": "23",
+          "lon": 70.106003,
+          "lat": 23.1171
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.663,
+      "lomin": 69.611,
+      "lamax": 23.563,
+      "lomax": 70.59
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        70.100304,
+        23.111367
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": -72.6
+    },
+    "terminal": [
+      70.104033,
+      23.111562
+    ]
+  },
+  "weather": {
+    "metar_station": "VAKE",
+    "lat": 23.1127,
+    "lon": 70.100304
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.1127,
+      70.100304
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

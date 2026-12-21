@@ -1,0 +1,82 @@
+{
+  "icao": "VILH",
+  "iata": "IXL",
+  "name": "Leh Kushok Bakula Rimpochee Airport",
+  "short_name": "Leh Kushok Bakula Rimpochee",
+  "city": "Leh",
+  "country": "India",
+  "arp": [
+    77.546501,
+    34.135899
+  ],
+  "elevation_m": 3255.9,
+  "elevation_ft": 10682,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07L/25R",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "07L",
+          "lon": 77.5326,
+          "lat": 34.131302
+        },
+        {
+          "id": "25R",
+          "lon": 77.560402,
+          "lat": 34.1404
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 33.686,
+      "lomin": 77.003,
+      "lamax": 34.586,
+      "lomax": 78.09
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.546501,
+        34.134258
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -54.2
+    },
+    "terminal": [
+      77.555885,
+      34.142538
+    ]
+  },
+  "weather": {
+    "metar_station": "VILH",
+    "lat": 34.135899,
+    "lon": 77.546501
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      34.135899,
+      77.546501
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

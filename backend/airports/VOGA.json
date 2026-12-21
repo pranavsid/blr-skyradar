@@ -1,0 +1,82 @@
+{
+  "icao": "VOGA",
+  "iata": "GOX",
+  "name": "Manohar International Airport",
+  "short_name": "Manohar Intl",
+  "city": "Mopa",
+  "country": "India",
+  "arp": [
+    73.860625,
+    15.744257
+  ],
+  "elevation_m": 168.2,
+  "elevation_ft": 552,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 73.844513,
+          "lat": 15.745697
+        },
+        {
+          "id": "28",
+          "lon": 73.877076,
+          "lat": 15.743109
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 15.294,
+      "lomin": 73.393,
+      "lamax": 16.194,
+      "lomax": 74.328
+    }
+  },
+  "scene": {
+    "island_radius_m": 3600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.860625,
+        15.742411
+      ],
+      "zoom": 13.27,
+      "pitch": 45,
+      "bearing": -27.9
+    },
+    "terminal": [
+      73.868512,
+      15.731824
+    ]
+  },
+  "weather": {
+    "metar_station": "VOGA",
+    "lat": 15.744257,
+    "lon": 73.860625
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      15.744257,
+      73.860625
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

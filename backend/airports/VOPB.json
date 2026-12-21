@@ -1,0 +1,82 @@
+{
+  "icao": "VOPB",
+  "iata": "IXZ",
+  "name": "Veer Savarkar International Airport / INS Utkrosh",
+  "short_name": "Veer Savarkar Intl / INS Utkrosh",
+  "city": "Port Blair",
+  "country": "India",
+  "arp": [
+    92.72902,
+    11.640194
+  ],
+  "elevation_m": 4.0,
+  "elevation_ft": 13,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 92.720802,
+          "lat": 11.6292
+        },
+        {
+          "id": "22",
+          "lon": 92.738701,
+          "lat": 11.6531
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 11.19,
+      "lomin": 92.27,
+      "lamax": 12.09,
+      "lomax": 93.188
+    }
+  },
+  "scene": {
+    "island_radius_m": 3600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        92.72902,
+        11.638348
+      ],
+      "zoom": 13.27,
+      "pitch": 45,
+      "bearing": -86.3
+    },
+    "terminal": [
+      92.733528,
+      11.651876
+    ]
+  },
+  "weather": {
+    "metar_station": "VOPB",
+    "lat": 11.640194,
+    "lon": 92.72902
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      11.640194,
+      92.72902
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VAPR",
+  "iata": "PBD",
+  "name": "Porbandar Airport",
+  "short_name": "Porbandar",
+  "city": "Porbandar",
+  "country": "India",
+  "arp": [
+    69.656405,
+    21.649524
+  ],
+  "elevation_m": 7.0,
+  "elevation_ft": 23,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 69.650597,
+          "lat": 21.6485
+        },
+        {
+          "id": "27",
+          "lon": 69.663902,
+          "lat": 21.648899
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 21.2,
+      "lomin": 69.172,
+      "lamax": 22.1,
+      "lomax": 70.141
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        69.656405,
+        21.648191
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": -34.4
+    },
+    "terminal": [
+      69.660987,
+      21.647633
+    ]
+  },
+  "weather": {
+    "metar_station": "VAPR",
+    "lat": 21.649524,
+    "lon": 69.656405
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.649524,
+      69.656405
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VISR",
+  "iata": "SXR",
+  "name": "Srinagar International Airport",
+  "short_name": "Srinagar Intl",
+  "city": "Srinagar",
+  "country": "India",
+  "arp": [
+    74.7742,
+    33.987099
+  ],
+  "elevation_m": 1654.8,
+  "elevation_ft": 5429,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "13/31",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "13",
+          "lon": 74.760696,
+          "lat": 33.999001
+        },
+        {
+          "id": "31",
+          "lon": 74.787804,
+          "lat": 33.9753
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 33.537,
+      "lomin": 74.231,
+      "lamax": 34.437,
+      "lomax": 75.317
+    }
+  },
+  "scene": {
+    "island_radius_m": 3600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.7742,
+        33.985253
+      ],
+      "zoom": 13.27,
+      "pitch": 45,
+      "bearing": 13.9
+    },
+    "terminal": [
+      74.762307,
+      34.001944
+    ]
+  },
+  "weather": {
+    "metar_station": "VISR",
+    "lat": 33.987099,
+    "lon": 74.7742
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      33.987099,
+      74.7742
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

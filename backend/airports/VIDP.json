@@ -1,0 +1,130 @@
+{
+  "icao": "VIDP",
+  "iata": "DEL",
+  "name": "Indira Gandhi International Airport",
+  "short_name": "Indira Gandhi Intl",
+  "city": "New Delhi",
+  "country": "India",
+  "arp": [
+    77.09519,
+    28.55563
+  ],
+  "elevation_m": 236.8,
+  "elevation_ft": 777,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 77.087997,
+          "lat": 28.570499
+        },
+        {
+          "id": "27",
+          "lon": 77.116997,
+          "lat": 28.569799
+        }
+      ]
+    },
+    {
+      "name": "10/28",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 77.084801,
+          "lat": 28.5672
+        },
+        {
+          "id": "28",
+          "lon": 77.122498,
+          "lat": 28.5585
+        }
+      ]
+    },
+    {
+      "name": "11L/29R",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "11L",
+          "lon": 77.068176,
+          "lat": 28.550125
+        },
+        {
+          "id": "29R",
+          "lon": 77.111877,
+          "lat": 28.540747
+        }
+      ]
+    },
+    {
+      "name": "11R/29L",
+      "width_m": 60,
+      "ends": [
+        {
+          "id": "11R",
+          "lon": 77.065491,
+          "lat": 28.547171
+        },
+        {
+          "id": "29L",
+          "lon": 77.109528,
+          "lat": 28.537729
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 28.106,
+      "lomin": 76.583,
+      "lamax": 29.006,
+      "lomax": 77.608
+    }
+  },
+  "scene": {
+    "island_radius_m": 4900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.09519,
+        28.553117
+      ],
+      "zoom": 12.82,
+      "pitch": 45,
+      "bearing": -18.9
+    },
+    "terminal": [
+      77.117943,
+      28.564519
+    ]
+  },
+  "weather": {
+    "metar_station": "VIDP",
+    "lat": 28.55563,
+    "lon": 77.09519
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      28.55563,
+      77.09519
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

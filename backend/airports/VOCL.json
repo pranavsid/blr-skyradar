@@ -1,0 +1,82 @@
+{
+  "icao": "VOCL",
+  "iata": "CCJ",
+  "name": "Calicut International Airport",
+  "short_name": "Calicut Intl",
+  "city": "Calicut",
+  "country": "India",
+  "arp": [
+    75.955152,
+    11.135996
+  ],
+  "elevation_m": 104.2,
+  "elevation_ft": 342,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 75.942398,
+          "lat": 11.1393
+        },
+        {
+          "id": "28",
+          "lon": 75.968201,
+          "lat": 11.1344
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 10.686,
+      "lomin": 75.497,
+      "lamax": 11.586,
+      "lomax": 76.414
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.955152,
+        11.134355
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -21.6
+    },
+    "terminal": [
+      75.951571,
+      11.139118
+    ]
+  },
+  "weather": {
+    "metar_station": "VOCL",
+    "lat": 11.135996,
+    "lon": 75.955152
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      11.135996,
+      75.955152
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VELP",
+  "iata": "AJL",
+  "name": "Lengpui Airport",
+  "short_name": "Lengpui",
+  "city": "Aizawl (Lengpui)",
+  "country": "India",
+  "arp": [
+    92.619698,
+    23.840599
+  ],
+  "elevation_m": 426.1,
+  "elevation_ft": 1398,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "17/35",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "17",
+          "lon": 92.617897,
+          "lat": 23.851801
+        },
+        {
+          "id": "35",
+          "lon": 92.621597,
+          "lat": 23.829399
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 23.391,
+      "lomin": 92.128,
+      "lamax": 24.291,
+      "lomax": 93.112
+    }
+  },
+  "scene": {
+    "island_radius_m": 3100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        92.619698,
+        23.839009
+      ],
+      "zoom": 13.48,
+      "pitch": 45,
+      "bearing": 48.8
+    },
+    "terminal": [
+      92.624316,
+      23.838841
+    ]
+  },
+  "weather": {
+    "metar_station": "VELP",
+    "lat": 23.840599,
+    "lon": 92.619698
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.840599,
+      92.619698
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

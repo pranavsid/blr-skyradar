@@ -1,0 +1,82 @@
+{
+  "icao": "VOTV",
+  "iata": "TRV",
+  "name": "Thiruvananthapuram International Airport",
+  "short_name": "Thiruvananthapuram Intl",
+  "city": "Thiruvananthapuram",
+  "country": "India",
+  "arp": [
+    76.920029,
+    8.481889
+  ],
+  "elevation_m": 4.6,
+  "elevation_ft": 15,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "14/32",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 76.909401,
+          "lat": 8.49315
+        },
+        {
+          "id": "32",
+          "lon": 76.930901,
+          "lat": 8.47109
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 8.032,
+      "lomin": 76.465,
+      "lamax": 8.932,
+      "lomax": 77.375
+    }
+  },
+  "scene": {
+    "island_radius_m": 3500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.920029,
+        8.480094
+      ],
+      "zoom": 13.31,
+      "pitch": 45,
+      "bearing": 13.5
+    },
+    "terminal": [
+      76.92117,
+      8.487231
+    ]
+  },
+  "weather": {
+    "metar_station": "VOTV",
+    "lat": 8.481889,
+    "lon": 76.920029
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      8.481889,
+      76.920029
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

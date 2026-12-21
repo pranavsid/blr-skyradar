@@ -1,0 +1,82 @@
+{
+  "icao": "VOTP",
+  "iata": "TIR",
+  "name": "Tirupati International Airport",
+  "short_name": "Tirupati Intl",
+  "city": "Tirupati",
+  "country": "India",
+  "arp": [
+    79.539869,
+    13.631988
+  ],
+  "elevation_m": 106.7,
+  "elevation_ft": 350,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 79.532799,
+          "lat": 13.631
+        },
+        {
+          "id": "26",
+          "lon": 79.553703,
+          "lat": 13.634
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 13.182,
+      "lomin": 79.077,
+      "lamax": 14.082,
+      "lomax": 80.003
+    }
+  },
+  "scene": {
+    "island_radius_m": 3300,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        79.539869,
+        13.630296
+      ],
+      "zoom": 13.39,
+      "pitch": 45,
+      "bearing": -41.0
+    },
+    "terminal": [
+      79.542919,
+      13.635575
+    ]
+  },
+  "weather": {
+    "metar_station": "VOTP",
+    "lat": 13.631988,
+    "lon": 79.539869
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      13.631988,
+      79.539869
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

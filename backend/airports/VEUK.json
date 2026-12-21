@@ -1,0 +1,82 @@
+{
+  "icao": "VEUK",
+  "iata": "UKE",
+  "name": "Utkela Airport",
+  "short_name": "Utkela",
+  "city": "Bhawanipatna",
+  "country": "India",
+  "arp": [
+    83.183333,
+    20.097778
+  ],
+  "elevation_m": 208.8,
+  "elevation_ft": 685,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "03/21",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "03",
+          "lon": 83.181503,
+          "lat": 20.093901
+        },
+        {
+          "id": "21",
+          "lon": 83.186096,
+          "lat": 20.100901
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 19.648,
+      "lomin": 82.704,
+      "lamax": 20.548,
+      "lomax": 83.663
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        83.183333,
+        20.096496
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": -91.0
+    },
+    "terminal": [
+      83.183333,
+      20.097778
+    ]
+  },
+  "weather": {
+    "metar_station": "VEUK",
+    "lat": 20.097778,
+    "lon": 83.183333
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      20.097778,
+      83.183333
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

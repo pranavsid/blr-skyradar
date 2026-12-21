@@ -1,0 +1,82 @@
+{
+  "icao": "VASU",
+  "iata": "STV",
+  "name": "Surat International Airport",
+  "short_name": "Surat Intl",
+  "city": "Surat",
+  "country": "India",
+  "arp": [
+    72.743251,
+    21.115531
+  ],
+  "elevation_m": 4.9,
+  "elevation_ft": 16,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 72.738197,
+          "lat": 21.110399
+        },
+        {
+          "id": "22",
+          "lon": 72.745399,
+          "lat": 21.117701
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 20.666,
+      "lomin": 72.261,
+      "lamax": 21.566,
+      "lomax": 73.226
+    }
+  },
+  "scene": {
+    "island_radius_m": 2600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        72.743251,
+        21.114198
+      ],
+      "zoom": 13.73,
+      "pitch": 45,
+      "bearing": -80.0
+    },
+    "terminal": [
+      72.742546,
+      21.120548
+    ]
+  },
+  "weather": {
+    "metar_station": "VASU",
+    "lat": 21.115531,
+    "lon": 72.743251
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.115531,
+      72.743251
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

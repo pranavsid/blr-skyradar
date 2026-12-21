@@ -1,0 +1,82 @@
+{
+  "icao": "VEAT",
+  "iata": "IXA",
+  "name": "Agartala - Maharaja Bir Bikram Airport",
+  "short_name": "Agartala - Maharaja Bir Bikram",
+  "city": "Agartala",
+  "country": "India",
+  "arp": [
+    91.240402,
+    23.886999
+  ],
+  "elevation_m": 14.0,
+  "elevation_ft": 46,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "18/36",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "18",
+          "lon": 91.241302,
+          "lat": 23.897301
+        },
+        {
+          "id": "36",
+          "lon": 91.239601,
+          "lat": 23.876699
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 23.437,
+      "lomin": 90.748,
+      "lamax": 24.337,
+      "lomax": 91.733
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        91.240402,
+        23.885461
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -118.3
+    },
+    "terminal": [
+      91.243983,
+      23.892783
+    ]
+  },
+  "weather": {
+    "metar_station": "VEAT",
+    "lat": 23.886999,
+    "lon": 91.240402
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.886999,
+      91.240402
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}
