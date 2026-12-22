@@ -133,3 +133,14 @@ def test_api_other_airport(monkeypatch):
     home = c.get("/api/traffic?mode=demo&ap=VOBL").json()  # the home airport keeps its own feed and demo
     assert home["source"] == "demo" and home["airport"]["home"]
     assert c.get("/healthz").json()["fields"]["live"] == ["VABB"]
+
+
+def test_429_without_retry_after_retries_soon():
+    f = fields.Field("VABB")
+    async def go():
+        async with client_for(lambda req: httpx.Response(429)) as c:
+            return await f.poll_once(c)
+    import time as _t
+    assert not run(go())
+    wait = f.sources[0].backoff_until - _t.time()
+    assert fields.FIELD_POLL_S - 1 < wait <= fields.RETRY_429_S + 0.5

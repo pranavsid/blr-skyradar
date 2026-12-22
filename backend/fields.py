@@ -30,6 +30,8 @@ FIELD_IDLE_S = float(os.getenv("FIELD_IDLE_S", "300"))
 MAX_LIVE_FIELDS = int(os.getenv("MAX_LIVE_FIELDS", "5"))
 FIELD_ADSBLOL_PER_DAY = int(os.getenv("FIELD_ADSBLOL_PER_DAY", "200"))
 STALE_AFTER_S = 75
+RETRY_429_S = 15.0  # after a 429 with no Retry-After
+MAX_BACKOFF_429_S = 120.0  # never sit out longer than this on one 429 (ADSB.lol's daily cap says ~14 h; budget keeps it in check)
 HTTP_TIMEOUT = httpx.Timeout(15.0, connect=6.0)
 USER_AGENT = "blr-3d-radar/2.0 (github.com/pranavsid/blr-skyradar)"
 
@@ -147,11 +149,13 @@ class Field:
             src.backoff_until = time.time() + 60
             return False
         if r.status_code == 429:
+            # A host shares one address with many apps (Render), so the feed's per-address limit is often hit
+            # by others: without a Retry-After, try again on the next poll or two rather than waiting a minute.
             try:
-                wait = float(r.headers.get("Retry-After") or 60)
+                wait = float(r.headers.get("Retry-After") or RETRY_429_S)
             except ValueError:
-                wait = 60.0
-            src.backoff_until = time.time() + max(wait, FIELD_POLL_S)
+                wait = RETRY_429_S
+            src.backoff_until = time.time() + min(max(wait, FIELD_POLL_S), MAX_BACKOFF_429_S)
             src.last_error = f"Rate limited by {src.label} (429)"
             return False
         if r.status_code != 200:
