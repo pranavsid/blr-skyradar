@@ -1,0 +1,98 @@
+{
+  "icao": "VIAG",
+  "iata": "AGR",
+  "name": "Agra Airport / Agra Air Force Station",
+  "short_name": "Agra / Agra Air Force Station",
+  "city": "Agra",
+  "country": "India",
+  "arp": [
+    77.961025,
+    27.157975
+  ],
+  "elevation_m": 167.9,
+  "elevation_ft": 551,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 77.9515,
+          "lat": 27.149401
+        },
+        {
+          "id": "23",
+          "lon": 77.971397,
+          "lat": 27.166599
+        }
+      ]
+    },
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 77.952599,
+          "lat": 27.1612
+        },
+        {
+          "id": "30",
+          "lon": 77.969101,
+          "lat": 27.153999
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.708,
+      "lomin": 77.455,
+      "lamax": 27.608,
+      "lomax": 78.467
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.961025,
+        27.156334
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -76.8
+    },
+    "terminal": [
+      77.961025,
+      27.157975
+    ]
+  },
+  "weather": {
+    "metar_station": "VIAG",
+    "lat": 27.157975,
+    "lon": 77.961025
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      27.157975,
+      77.961025
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

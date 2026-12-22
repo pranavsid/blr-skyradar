@@ -1,0 +1,82 @@
+{
+  "icao": "VEMN",
+  "iata": "DIB",
+  "name": "Dibrugarh Airport",
+  "short_name": "Dibrugarh",
+  "city": "Dibrugarh",
+  "country": "India",
+  "arp": [
+    95.016899,
+    27.4839
+  ],
+  "elevation_m": 110.3,
+  "elevation_ft": 362,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 95.0103,
+          "lat": 27.478001
+        },
+        {
+          "id": "23",
+          "lon": 95.023499,
+          "lat": 27.4897
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 27.034,
+      "lomin": 94.51,
+      "lamax": 27.934,
+      "lomax": 95.524
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        95.016899,
+        27.482515
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -77.6
+    },
+    "terminal": [
+      95.022807,
+      27.484208
+    ]
+  },
+  "weather": {
+    "metar_station": "VEMN",
+    "lat": 27.4839,
+    "lon": 95.016899
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      27.4839,
+      95.016899
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

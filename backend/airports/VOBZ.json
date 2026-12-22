@@ -1,0 +1,82 @@
+{
+  "icao": "VOBZ",
+  "iata": "VGA",
+  "name": "Vijayawada International Airport",
+  "short_name": "Vijayawada Intl",
+  "city": "Vijayawada",
+  "country": "India",
+  "arp": [
+    80.804888,
+    16.530011
+  ],
+  "elevation_m": 25.0,
+  "elevation_ft": 82,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 80.788803,
+          "lat": 16.5289
+        },
+        {
+          "id": "26",
+          "lon": 80.804901,
+          "lat": 16.532
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 16.08,
+      "lomin": 80.335,
+      "lamax": 16.98,
+      "lomax": 81.274
+    }
+  },
+  "scene": {
+    "island_radius_m": 3500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        80.804888,
+        16.528216
+      ],
+      "zoom": 13.31,
+      "pitch": 45,
+      "bearing": -44.0
+    },
+    "terminal": [
+      80.79399,
+      16.528283
+    ]
+  },
+  "weather": {
+    "metar_station": "VOBZ",
+    "lat": 16.530011,
+    "lon": 80.804888
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      16.530011,
+      80.804888
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

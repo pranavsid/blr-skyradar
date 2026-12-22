@@ -1,5 +1,5 @@
 /* Diorama scene for the BLR radar: time-of-day palettes, a warm OpenFreeMap basemap, the airport
- * drawn from OpenStreetMap (static/airport.json), a cloud "island" around the field and aircraft
+ * drawn from OpenStreetMap (the airport's map, /api/airport/map), a cloud "island" around the field and aircraft
  * navigation lights. Exposes window.Scene; static/app.js does the flying.
  *
  * Inspired by the diorama feel of Tiny SFO (tinysfo.com). No code or artwork is copied from it:
@@ -106,7 +106,9 @@
   let OSM = null;
   let OSM_LIGHTS = null;
   let GROUND = null;
-  const ready = fetch('/airport.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; try { OSM_LIGHTS = buildLights(j); GROUND = buildGround(j); OSM = j; } catch (e) { console.warn('airport.json', e); } }).catch(() => null);
+  // the airport's map: {airport: OSM geometry, roads: OSM roads, grade}, built by tools/build_airport.py
+  const mapData = (window.AIRPORT.map_url ? fetch(window.AIRPORT.map_url).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null);
+  const ready = mapData.then((m) => m && m.airport).then((j) => { if (!j) return; try { OSM_LIGHTS = buildLights(j); GROUND = buildGround(j); OSM = j; } catch (e) { console.warn('airport map', e); } }).catch(() => null);
 
   function along(path, stepM, cb) {
     let carry = 0;
@@ -461,5 +463,5 @@
     return {draw, setPalette, set enabled(v) { enabled = v; dirty = true; }, get enabled() { return enabled; }};
   }
 
-  window.Scene = {PALETTES, timeOfDay, basemapStyle, airportLayers, navLights, shadowLayer, snapGround, createClouds, ready, get osm() { return OSM; }};
+  window.Scene = {PALETTES, timeOfDay, basemapStyle, airportLayers, navLights, shadowLayer, snapGround, createClouds, ready, mapData, get osm() { return OSM; }};
 })();

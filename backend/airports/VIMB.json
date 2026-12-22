@@ -1,0 +1,82 @@
+{
+  "icao": "VIMB",
+  "iata": "MZS",
+  "name": "Moradabad Airport",
+  "short_name": "Moradabad",
+  "city": "Moradabad",
+  "country": "India",
+  "arp": [
+    78.92187,
+    28.81746
+  ],
+  "elevation_m": 194.2,
+  "elevation_ft": 637,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 78.918799,
+          "lat": 28.822042
+        },
+        {
+          "id": "30",
+          "lon": 78.937265,
+          "lat": 28.812471
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 28.367,
+      "lomin": 78.408,
+      "lamax": 29.267,
+      "lomax": 79.435
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.92187,
+        28.815716
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -2.0
+    },
+    "terminal": [
+      78.921729,
+      28.817688
+    ]
+  },
+  "weather": {
+    "metar_station": "VIMB",
+    "lat": 28.81746,
+    "lon": 78.92187
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      28.81746,
+      78.92187
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

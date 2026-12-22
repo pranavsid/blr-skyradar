@@ -1,0 +1,98 @@
+{
+  "icao": "VOHS",
+  "iata": "HYD",
+  "name": "Rajiv Gandhi International Airport",
+  "short_name": "Rajiv Gandhi Intl",
+  "city": "Hyderabad",
+  "country": "India",
+  "arp": [
+    78.429855,
+    17.231318
+  ],
+  "elevation_m": 616.9,
+  "elevation_ft": 2024,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09L/27R",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09L",
+          "lon": 78.412323,
+          "lat": 17.230587
+        },
+        {
+          "id": "27R",
+          "lon": 78.453304,
+          "lat": 17.231141
+        }
+      ]
+    },
+    {
+      "name": "09R/27L",
+      "width_m": 60,
+      "ends": [
+        {
+          "id": "09R",
+          "lon": 78.412823,
+          "lat": 17.228572
+        },
+        {
+          "id": "27L",
+          "lon": 78.452866,
+          "lat": 17.229103
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 16.781,
+      "lomin": 77.959,
+      "lamax": 17.681,
+      "lomax": 78.901
+    }
+  },
+  "scene": {
+    "island_radius_m": 4300,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.429855,
+        17.229113
+      ],
+      "zoom": 13.01,
+      "pitch": 45,
+      "bearing": -33.4
+    },
+    "terminal": [
+      78.432033,
+      17.235388
+    ]
+  },
+  "weather": {
+    "metar_station": "VOHS",
+    "lat": 17.231318,
+    "lon": 78.429855
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      17.231318,
+      78.429855
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

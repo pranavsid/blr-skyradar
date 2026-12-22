@@ -1,0 +1,82 @@
+{
+  "icao": "VEBI",
+  "iata": "SHL",
+  "name": "Shillong Airport",
+  "short_name": "Shillong",
+  "city": "Shillong",
+  "country": "India",
+  "arp": [
+    91.978699,
+    25.7036
+  ],
+  "elevation_m": 887.0,
+  "elevation_ft": 2910,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 91.973,
+          "lat": 25.6973
+        },
+        {
+          "id": "22",
+          "lon": 91.984497,
+          "lat": 25.709999
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.254,
+      "lomin": 91.479,
+      "lamax": 26.154,
+      "lomax": 92.478
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        91.978699,
+        25.702215
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -83.4
+    },
+    "terminal": [
+      91.975147,
+      25.706122
+    ]
+  },
+  "weather": {
+    "metar_station": "VEBI",
+    "lat": 25.7036,
+    "lon": 91.978699
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      25.7036,
+      91.978699
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VIBR",
+  "iata": "KUU",
+  "name": "Kullu Manali Airport",
+  "short_name": "Kullu Manali",
+  "city": "Bhuntar",
+  "country": "India",
+  "arp": [
+    77.154404,
+    31.876699
+  ],
+  "elevation_m": 1089.1,
+  "elevation_ft": 3573,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "16/34",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "16",
+          "lon": 77.152199,
+          "lat": 31.881399
+        },
+        {
+          "id": "34",
+          "lon": 77.156502,
+          "lat": 31.872
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 31.427,
+      "lomin": 76.624,
+      "lamax": 32.327,
+      "lomax": 77.684
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.154404,
+        31.875417
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": 36.2
+    },
+    "terminal": [
+      77.151986,
+      31.876991
+    ]
+  },
+  "weather": {
+    "metar_station": "VIBR",
+    "lat": 31.876699,
+    "lon": 77.154404
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      31.876699,
+      77.154404
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

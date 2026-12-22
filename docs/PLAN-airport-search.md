@@ -1,6 +1,6 @@
 # Plan: open any airport (India first, then the world)
 
-Status: draft for review, 21 Dec 2026. Nothing built yet.
+Status: 21 Dec 2026. Phase 1 merged (PR #1). Phase 2 built: 97 Indian airport maps (44 full, 53 basic), 4.9 MB gzipped.
 
 ## Goal
 A search box that opens any airport by name, city, IATA or ICAO code (`BOM`, `Chennai`, `VIDP`) and shows the

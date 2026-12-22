@@ -1,0 +1,82 @@
+{
+  "icao": "VORY",
+  "iata": "RJA",
+  "name": "Rajahmundry Airport",
+  "short_name": "Rajahmundry",
+  "city": "Madhurapudi",
+  "country": "India",
+  "arp": [
+    81.813204,
+    17.105799
+  ],
+  "elevation_m": 46.0,
+  "elevation_ft": 151,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 81.801277,
+          "lat": 17.097309
+        },
+        {
+          "id": "23",
+          "lon": 81.825104,
+          "lat": 17.114416
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 16.656,
+      "lomin": 81.342,
+      "lamax": 17.556,
+      "lomax": 82.284
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        81.813204,
+        17.104055
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -69.5
+    },
+    "terminal": [
+      81.821452,
+      17.106351
+    ]
+  },
+  "weather": {
+    "metar_station": "VORY",
+    "lat": 17.105799,
+    "lon": 81.813204
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      17.105799,
+      81.813204
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

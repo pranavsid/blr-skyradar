@@ -1,0 +1,82 @@
+{
+  "icao": "VOGO",
+  "iata": "GOI",
+  "name": "Goa Dabolim International Airport",
+  "short_name": "Goa Dabolim Intl",
+  "city": "Vasco da Gama",
+  "country": "India",
+  "arp": [
+    73.833328,
+    15.380062
+  ],
+  "elevation_m": 45.7,
+  "elevation_ft": 150,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 73.815598,
+          "lat": 15.3778
+        },
+        {
+          "id": "26",
+          "lon": 73.847198,
+          "lat": 15.3839
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 14.93,
+      "lomin": 73.367,
+      "lamax": 15.83,
+      "lomax": 74.3
+    }
+  },
+  "scene": {
+    "island_radius_m": 3700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.833328,
+        15.378165
+      ],
+      "zoom": 13.23,
+      "pitch": 45,
+      "bearing": -43.9
+    },
+    "terminal": [
+      73.836628,
+      15.385006
+    ]
+  },
+  "weather": {
+    "metar_station": "VOGO",
+    "lat": 15.380062,
+    "lon": 73.833328
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      15.380062,
+      73.833328
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

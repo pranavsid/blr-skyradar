@@ -1,0 +1,82 @@
+{
+  "icao": "VELR",
+  "iata": "IXI",
+  "name": "Lilabari North Lakhimpur Airport",
+  "short_name": "Lilabari North Lakhimpur",
+  "city": "Lilabari",
+  "country": "India",
+  "arp": [
+    94.097266,
+    27.295682
+  ],
+  "elevation_m": 100.6,
+  "elevation_ft": 330,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 94.089798,
+          "lat": 27.287901
+        },
+        {
+          "id": "22",
+          "lon": 94.105499,
+          "lat": 27.303101
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.846,
+      "lomin": 93.591,
+      "lamax": 27.746,
+      "lomax": 94.604
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        94.097266,
+        27.294144
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -80.0
+    },
+    "terminal": [
+      94.092849,
+      27.287471
+    ]
+  },
+  "weather": {
+    "metar_station": "VELR",
+    "lat": 27.295682,
+    "lon": 94.097266
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      27.295682,
+      94.097266
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

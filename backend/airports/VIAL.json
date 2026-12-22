@@ -1,0 +1,98 @@
+{
+  "icao": "VIAL",
+  "iata": "IXD",
+  "name": "Prayagraj Airport",
+  "short_name": "Prayagraj",
+  "city": "Allahabad",
+  "country": "India",
+  "arp": [
+    81.733902,
+    25.4401
+  ],
+  "elevation_m": 98.1,
+  "elevation_ft": 322,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 81.7239,
+          "lat": 25.435301
+        },
+        {
+          "id": "24",
+          "lon": 81.737,
+          "lat": 25.441
+        }
+      ]
+    },
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 81.726097,
+          "lat": 25.4436
+        },
+        {
+          "id": "30",
+          "lon": 81.747597,
+          "lat": 25.432899
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 24.99,
+      "lomin": 81.236,
+      "lamax": 25.89,
+      "lomax": 82.232
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        81.733902,
+        25.438356
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -3.7
+    },
+    "terminal": [
+      81.741045,
+      25.43065
+    ]
+  },
+  "weather": {
+    "metar_station": "VIAL",
+    "lat": 25.4401,
+    "lon": 81.733902
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      25.4401,
+      81.733902
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

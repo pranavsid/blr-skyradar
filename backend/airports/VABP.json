@@ -1,0 +1,82 @@
+{
+  "icao": "VABP",
+  "iata": "BHO",
+  "name": "Raja Bhoj International Airport",
+  "short_name": "Raja Bhoj Intl",
+  "city": "Bhopal",
+  "country": "India",
+  "arp": [
+    77.337402,
+    23.2875
+  ],
+  "elevation_m": 521.5,
+  "elevation_ft": 1711,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "12/30",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "12",
+          "lon": 77.323997,
+          "lat": 23.291401
+        },
+        {
+          "id": "30",
+          "lon": 77.341698,
+          "lat": 23.282801
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.838,
+      "lomin": 76.847,
+      "lamax": 23.738,
+      "lomax": 77.827
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.337402,
+        23.285859
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -4.7
+    },
+    "terminal": [
+      77.335745,
+      23.290971
+    ]
+  },
+  "weather": {
+    "metar_station": "VABP",
+    "lat": 23.2875,
+    "lon": 77.337402
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.2875,
+      77.337402
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

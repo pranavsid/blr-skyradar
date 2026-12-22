@@ -1,0 +1,82 @@
+{
+  "icao": "VAND",
+  "iata": "NDC",
+  "name": "Nanded Airport",
+  "short_name": "Nanded",
+  "city": "Nanded",
+  "country": "India",
+  "arp": [
+    77.316704,
+    19.1833
+  ],
+  "elevation_m": 381.0,
+  "elevation_ft": 1250,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 77.311897,
+          "lat": 19.1828
+        },
+        {
+          "id": "27",
+          "lon": 77.324898,
+          "lat": 19.1812
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 18.733,
+      "lomin": 76.84,
+      "lamax": 19.633,
+      "lomax": 77.793
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.316704,
+        19.181915
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -25.2
+    },
+    "terminal": [
+      77.335111,
+      19.183586
+    ]
+  },
+  "weather": {
+    "metar_station": "VAND",
+    "lat": 19.1833,
+    "lon": 77.316704
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      19.1833,
+      77.316704
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

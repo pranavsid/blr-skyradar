@@ -1,0 +1,98 @@
+{
+  "icao": "VAPO",
+  "iata": "PNQ",
+  "name": "Pune International Airport",
+  "short_name": "Pune Intl",
+  "city": "Pune",
+  "country": "India",
+  "arp": [
+    73.919701,
+    18.5821
+  ],
+  "elevation_m": 591.9,
+  "elevation_ft": 1942,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 73.906303,
+          "lat": 18.582899
+        },
+        {
+          "id": "28",
+          "lon": 73.930298,
+          "lat": 18.5814
+        }
+      ]
+    },
+    {
+      "name": "14/32",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 73.916397,
+          "lat": 18.584999
+        },
+        {
+          "id": "32",
+          "lon": 73.928703,
+          "lat": 18.573799
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 18.132,
+      "lomin": 73.445,
+      "lamax": 19.032,
+      "lomax": 74.394
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.919701,
+        18.580459
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -28.8
+    },
+    "terminal": [
+      73.909117,
+      18.579356
+    ]
+  },
+  "weather": {
+    "metar_station": "VAPO",
+    "lat": 18.5821,
+    "lon": 73.919701
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      18.5821,
+      73.919701
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

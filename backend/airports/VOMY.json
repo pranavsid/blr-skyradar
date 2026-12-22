@@ -1,0 +1,82 @@
+{
+  "icao": "VOMY",
+  "iata": "MYQ",
+  "name": "Mysore Airport",
+  "short_name": "Mysore",
+  "city": "Mysore",
+  "country": "India",
+  "arp": [
+    76.653683,
+    12.229751
+  ],
+  "elevation_m": 716.0,
+  "elevation_ft": 2349,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 76.644557,
+          "lat": 12.231302
+        },
+        {
+          "id": "27",
+          "lon": 76.66051,
+          "lat": 12.23186
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 11.78,
+      "lomin": 76.193,
+      "lamax": 12.68,
+      "lomax": 77.114
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.653683,
+        12.228315
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -34.6
+    },
+    "terminal": [
+      76.658192,
+      12.228008
+    ]
+  },
+  "weather": {
+    "metar_station": "VOMY",
+    "lat": 12.229751,
+    "lon": 76.653683
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      12.229751,
+      76.653683
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

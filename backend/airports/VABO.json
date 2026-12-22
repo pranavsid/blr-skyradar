@@ -1,0 +1,82 @@
+{
+  "icao": "VABO",
+  "iata": "BDQ",
+  "name": "Vadodara International Airport",
+  "short_name": "Vadodara Intl",
+  "city": "Vadodara",
+  "country": "India",
+  "arp": [
+    73.226303,
+    22.336201
+  ],
+  "elevation_m": 39.3,
+  "elevation_ft": 129,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 73.218002,
+          "lat": 22.328199
+        },
+        {
+          "id": "22",
+          "lon": 73.234596,
+          "lat": 22.344101
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 21.886,
+      "lomin": 72.74,
+      "lamax": 22.786,
+      "lomax": 73.713
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.226303,
+        22.334663
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -78.6
+    },
+    "terminal": [
+      73.216325,
+      22.329616
+    ]
+  },
+  "weather": {
+    "metar_station": "VABO",
+    "lat": 22.336201,
+    "lon": 73.226303
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      22.336201,
+      73.226303
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VEPT",
+  "iata": "PAT",
+  "name": "Jay Prakash Narayan Airport",
+  "short_name": "Jay Prakash Narayan",
+  "city": "Patna",
+  "country": "India",
+  "arp": [
+    85.087997,
+    25.591299
+  ],
+  "elevation_m": 51.8,
+  "elevation_ft": 170,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 85.078903,
+          "lat": 25.5881
+        },
+        {
+          "id": "25",
+          "lon": 85.097,
+          "lat": 25.594601
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 25.141,
+      "lomin": 84.589,
+      "lamax": 26.041,
+      "lomax": 85.587
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        85.087997,
+        25.589863
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -54.3
+    },
+    "terminal": [
+      85.091108,
+      25.595779
+    ]
+  },
+  "weather": {
+    "metar_station": "VEPT",
+    "lat": 25.591299,
+    "lon": 85.087997
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      25.591299,
+      85.087997
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

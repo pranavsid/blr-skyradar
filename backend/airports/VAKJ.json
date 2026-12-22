@@ -1,0 +1,82 @@
+{
+  "icao": "VAKJ",
+  "iata": "HJR",
+  "name": "Khajuraho Airport",
+  "short_name": "Khajuraho",
+  "city": "Khajuraho",
+  "country": "India",
+  "arp": [
+    79.918602,
+    24.8172
+  ],
+  "elevation_m": 221.9,
+  "elevation_ft": 728,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "01/19",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "01",
+          "lon": 79.916,
+          "lat": 24.807199
+        },
+        {
+          "id": "19",
+          "lon": 79.921204,
+          "lat": 24.8272
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 24.367,
+      "lomin": 79.423,
+      "lamax": 25.267,
+      "lomax": 80.414
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        79.918602,
+        24.815713
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -109.3
+    },
+    "terminal": [
+      79.912774,
+      24.810386
+    ]
+  },
+  "weather": {
+    "metar_station": "VAKJ",
+    "lat": 24.8172,
+    "lon": 79.918602
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      24.8172,
+      79.918602
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

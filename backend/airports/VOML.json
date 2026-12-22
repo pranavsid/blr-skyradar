@@ -1,0 +1,82 @@
+{
+  "icao": "VOML",
+  "iata": "IXE",
+  "name": "Mangaluru International Airport",
+  "short_name": "Mangaluru Intl",
+  "city": "Mangaluru",
+  "country": "India",
+  "arp": [
+    74.886812,
+    12.95471
+  ],
+  "elevation_m": 102.7,
+  "elevation_ft": 337,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 74.877617,
+          "lat": 12.949111
+        },
+        {
+          "id": "24",
+          "lon": 74.895905,
+          "lat": 12.96015
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 12.505,
+      "lomin": 74.425,
+      "lamax": 13.405,
+      "lomax": 75.349
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.886812,
+        12.953172
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -64.4
+    },
+    "terminal": [
+      74.872148,
+      12.95009
+    ]
+  },
+  "weather": {
+    "metar_station": "VOML",
+    "lat": 12.95471,
+    "lon": 74.886812
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      12.95471,
+      74.886812
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

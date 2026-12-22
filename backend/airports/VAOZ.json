@@ -1,0 +1,82 @@
+{
+  "icao": "VAOZ",
+  "iata": "ISK",
+  "name": "Nashik International Airport",
+  "short_name": "Nashik Intl",
+  "city": "Nashik",
+  "country": "India",
+  "arp": [
+    73.912903,
+    20.119101
+  ],
+  "elevation_m": 579.1,
+  "elevation_ft": 1900,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 73.898697,
+          "lat": 20.1178
+        },
+        {
+          "id": "27",
+          "lon": 73.927101,
+          "lat": 20.120399
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 19.669,
+      "lomin": 73.434,
+      "lamax": 20.569,
+      "lomax": 74.392
+    }
+  },
+  "scene": {
+    "island_radius_m": 3300,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        73.912903,
+        20.117409
+      ],
+      "zoom": 13.39,
+      "pitch": 45,
+      "bearing": -38.2
+    },
+    "terminal": [
+      73.894085,
+      20.112957
+    ]
+  },
+  "weather": {
+    "metar_station": "VAOZ",
+    "lat": 20.119101,
+    "lon": 73.912903
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      20.119101,
+      73.912903
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

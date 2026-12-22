@@ -1,0 +1,82 @@
+{
+  "icao": "VOVI",
+  "iata": "VTZ",
+  "name": "Alluri Sitarama Raju International Airport (Vizag)",
+  "short_name": "Alluri Sitarama Raju Intl (Vizag)",
+  "city": "Visakhapatnam",
+  "country": "India",
+  "arp": [
+    83.503617,
+    17.971512
+  ],
+  "elevation_m": 57.3,
+  "elevation_ft": 188,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 83.484398,
+          "lat": 17.974281
+        },
+        {
+          "id": "28",
+          "lon": 83.51963,
+          "lat": 17.967867
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 17.522,
+      "lomin": 83.031,
+      "lamax": 18.422,
+      "lomax": 83.977
+    }
+  },
+  "scene": {
+    "island_radius_m": 3900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        83.503617,
+        17.969512
+      ],
+      "zoom": 13.15,
+      "pitch": 45,
+      "bearing": -21.8
+    },
+    "terminal": [
+      83.506083,
+      17.976297
+    ]
+  },
+  "weather": {
+    "metar_station": "VOVI",
+    "lat": 17.971512,
+    "lon": 83.503617
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      17.971512,
+      83.503617
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

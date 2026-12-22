@@ -1,9 +1,8 @@
-"""Bake Kempegowda (VOBL) airport geometry from OpenStreetMap into static/airport.json.
+"""Airport geometry from OpenStreetMap: the Overpass query and the parser. Used by tools/build_airport.py.
 
-Run once (output is committed):  uv run python tools/fetch_airport.py [--from-file raw_overpass.json]
-Data (c) OpenStreetMap contributors, ODbL 1.0. Credit it wherever the file is shown.
+Data (c) OpenStreetMap contributors, ODbL 1.0. Credit it wherever the output is shown.
 
-Output (all coordinates [lon, lat], rounded to 6 dp):
+Output of build() (all coordinates [lon, lat], rounded to 6 dp):
   aprons, taxiway_areas : polygons (list of rings)
   taxiways              : centrelines  {ref, path}
   runways               : centrelines  {ref, path, width}
@@ -12,22 +11,14 @@ Output (all coordinates [lon, lat], rounded to 6 dp):
   stands                : {pos, ref}
   tower                 : {pos, h} or null
 """
-import json
-import pathlib
-import sys
-import time
-import urllib.parse
-import urllib.request
 
-# aerodrome plus a margin; the island view shows about 8 km around the field
-S, W, N, E = 13.155, 77.655, 13.245, 77.760
-BS, BW, BN, BE = 13.165, 77.675, 13.232, 77.735  # buildings: the airport campus only
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter"]
-OUT = pathlib.Path(__file__).resolve().parent.parent / "static" / "airport.json"
 
-QUERY = f"""
-[out:json][timeout:60];
+def query(box: tuple, buildings_box: tuple) -> str:
+    """Overpass QL for aeroway features in `box` and buildings in `buildings_box`, both (S, W, N, E)."""
+    S, W, N, E = box
+    BS, BW, BN, BE = buildings_box
+    return f"""
+[out:json][timeout:180];
 (
   way["aeroway"]({S},{W},{N},{E});
   relation["aeroway"]({S},{W},{N},{E});
@@ -37,6 +28,7 @@ QUERY = f"""
 );
 out geom;
 """
+
 
 DEFAULT_H = {"terminal": 24.0, "hangar": 16.0, "tower": 55.0, "industrial": 10.0, "warehouse": 10.0,
              "commercial": 14.0, "office": 14.0, "hotel": 30.0, "service": 5.0, "roof": 6.0}
@@ -87,21 +79,8 @@ def rings(el):
     return out
 
 
-def main():
-    els = None
-    if len(sys.argv) > 2 and sys.argv[1] == "--from-file":  # raw Overpass JSON saved earlier (e.g. with curl)
-        els = json.loads(pathlib.Path(sys.argv[2]).read_text())["elements"]
-    for url in [] if els is not None else OVERPASS * 2:  # mirrors shed load when busy: two rounds  # public mirrors are often busy; try each in turn
-        req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": QUERY}).encode(),
-                                     headers={"User-Agent": "blr-3d-radar/1.3", "Accept": "*/*"})
-        try:
-            els = json.load(urllib.request.urlopen(req, timeout=90))["elements"]
-            break
-        except Exception as e:  # noqa: BLE001
-            print(f"{url}: {e}")
-            time.sleep(5)
-    if els is None:
-        raise SystemExit("all Overpass mirrors failed, try again later")
+def build(els: list) -> dict:
+    """Overpass elements -> the airport geometry described at the top of this file."""
     o = {"aprons": [], "taxiway_areas": [], "taxiways": [], "runways": [], "terminals": [],
          "buildings": [], "jet_bridges": [], "stands": [], "tower": None,
          "attribution": "© OpenStreetMap contributors (ODbL)"}
@@ -140,10 +119,4 @@ def main():
                     continue
                 seen_bld.add(key)
                 (o["terminals"] if kind == "terminal" else o["buildings"]).append({"poly": ring, "h": height(t, kind)})
-    OUT.write_text(json.dumps(o, separators=(",", ":")))
-    print(OUT, f"{OUT.stat().st_size / 1024:.0f} KB", {k: len(v) for k, v in o.items() if isinstance(v, list)},
-          "tower" if o["tower"] else "no tower")
-
-
-if __name__ == "__main__":
-    main()
+    return o

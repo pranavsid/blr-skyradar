@@ -1,0 +1,82 @@
+{
+  "icao": "VAJB",
+  "iata": "JLR",
+  "name": "Jabalpur Airport",
+  "short_name": "Jabalpur",
+  "city": "Jabalpur",
+  "country": "India",
+  "arp": [
+    80.052002,
+    23.177799
+  ],
+  "elevation_m": 495.0,
+  "elevation_ft": 1624,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "06/24",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "06",
+          "lon": 80.0438,
+          "lat": 23.1731
+        },
+        {
+          "id": "24",
+          "lon": 80.060303,
+          "lat": 23.182501
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.728,
+      "lomin": 79.562,
+      "lamax": 23.628,
+      "lomax": 80.542
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        80.052002,
+        23.176363
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -64.4
+    },
+    "terminal": [
+      80.058838,
+      23.184564
+    ]
+  },
+  "weather": {
+    "metar_station": "VAJB",
+    "lat": 23.177799,
+    "lon": 80.052002
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.177799,
+      80.052002
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

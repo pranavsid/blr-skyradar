@@ -1,0 +1,82 @@
+{
+  "icao": "VILK",
+  "iata": "LKO",
+  "name": "Chaudhary Charan Singh International Airport",
+  "short_name": "Chaudhary Charan Singh Intl",
+  "city": "Lucknow",
+  "country": "India",
+  "arp": [
+    80.889297,
+    26.760599
+  ],
+  "elevation_m": 125.0,
+  "elevation_ft": 410,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 80.875504,
+          "lat": 26.760401
+        },
+        {
+          "id": "27",
+          "lon": 80.903099,
+          "lat": 26.760799
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.311,
+      "lomin": 80.385,
+      "lamax": 27.211,
+      "lomax": 81.393
+    }
+  },
+  "scene": {
+    "island_radius_m": 3200,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        80.889297,
+        26.758958
+      ],
+      "zoom": 13.44,
+      "pitch": 45,
+      "bearing": -33.5
+    },
+    "terminal": [
+      80.881403,
+      26.764459
+    ]
+  },
+  "weather": {
+    "metar_station": "VILK",
+    "lat": 26.760599,
+    "lon": 80.889297
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.760599,
+      80.889297
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

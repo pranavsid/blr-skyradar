@@ -1,0 +1,82 @@
+{
+  "icao": "VANP",
+  "iata": "NAG",
+  "name": "Dr. Babasaheb Ambedkar International Airport",
+  "short_name": "Dr. Babasaheb Ambedkar Intl",
+  "city": "Nagpur",
+  "country": "India",
+  "arp": [
+    79.047203,
+    21.092199
+  ],
+  "elevation_m": 314.9,
+  "elevation_ft": 1033,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "14/32",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "14",
+          "lon": 79.033798,
+          "lat": 21.108999
+        },
+        {
+          "id": "32",
+          "lon": 79.052299,
+          "lat": 21.0858
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 20.642,
+      "lomin": 78.565,
+      "lamax": 21.542,
+      "lomax": 79.53
+    }
+  },
+  "scene": {
+    "island_radius_m": 4100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        79.047203,
+        21.090096
+      ],
+      "zoom": 13.08,
+      "pitch": 45,
+      "bearing": 20.7
+    },
+    "terminal": [
+      79.047203,
+      21.092199
+    ]
+  },
+  "weather": {
+    "metar_station": "VANP",
+    "lat": 21.092199,
+    "lon": 79.047203
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.092199,
+      79.047203
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

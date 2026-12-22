@@ -1,0 +1,82 @@
+{
+  "icao": "VOTR",
+  "iata": "TRZ",
+  "name": "Tiruchirappalli International Airport",
+  "short_name": "Tiruchirappalli Intl",
+  "city": "Tiruchirappalli",
+  "country": "India",
+  "arp": [
+    78.717741,
+    10.762915
+  ],
+  "elevation_m": 87.8,
+  "elevation_ft": 288,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 78.707298,
+          "lat": 10.7652
+        },
+        {
+          "id": "27",
+          "lon": 78.724297,
+          "lat": 10.7665
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 10.313,
+      "lomin": 78.26,
+      "lamax": 11.213,
+      "lomax": 79.176
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.717741,
+        10.761377
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -37.1
+    },
+    "terminal": [
+      78.714075,
+      10.759579
+    ]
+  },
+  "weather": {
+    "metar_station": "VOTR",
+    "lat": 10.762915,
+    "lon": 78.717741
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      10.762915,
+      78.717741
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

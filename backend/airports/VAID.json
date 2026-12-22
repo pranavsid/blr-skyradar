@@ -1,0 +1,82 @@
+{
+  "icao": "VAID",
+  "iata": "IDR",
+  "name": "Devi Ahilya Bai Holkar International Airport",
+  "short_name": "Devi Ahilya Bai Holkar Intl",
+  "city": "Indore",
+  "country": "India",
+  "arp": [
+    75.80051,
+    22.721404
+  ],
+  "elevation_m": 563.9,
+  "elevation_ft": 1850,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 75.791,
+          "lat": 22.717501
+        },
+        {
+          "id": "25",
+          "lon": 75.811096,
+          "lat": 22.726101
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.271,
+      "lomin": 75.313,
+      "lamax": 23.171,
+      "lomax": 76.288
+    }
+  },
+  "scene": {
+    "island_radius_m": 3000,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.80051,
+        22.719866
+      ],
+      "zoom": 13.53,
+      "pitch": 45,
+      "bearing": -57.5
+    },
+    "terminal": [
+      75.804561,
+      22.727738
+    ]
+  },
+  "weather": {
+    "metar_station": "VAID",
+    "lat": 22.721404,
+    "lon": 75.80051
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      22.721404,
+      75.80051
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

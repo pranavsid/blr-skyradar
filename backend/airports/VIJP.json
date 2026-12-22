@@ -1,0 +1,98 @@
+{
+  "icao": "VIJP",
+  "iata": "JAI",
+  "name": "Jaipur International Airport",
+  "short_name": "Jaipur Intl",
+  "city": "Jaipur",
+  "country": "India",
+  "arp": [
+    75.812202,
+    26.8242
+  ],
+  "elevation_m": 385.0,
+  "elevation_ft": 1263,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 75.798203,
+          "lat": 26.822901
+        },
+        {
+          "id": "26",
+          "lon": 75.826202,
+          "lat": 26.8255
+        }
+      ]
+    },
+    {
+      "name": "15/33",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "15",
+          "lon": 75.794601,
+          "lat": 26.8351
+        },
+        {
+          "id": "33",
+          "lon": 75.804001,
+          "lat": 26.8235
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 26.374,
+      "lomin": 75.308,
+      "lamax": 27.274,
+      "lomax": 76.316
+    }
+  },
+  "scene": {
+    "island_radius_m": 3900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.812202,
+        26.8222
+      ],
+      "zoom": 13.15,
+      "pitch": 45,
+      "bearing": -38.5
+    },
+    "terminal": [
+      75.805799,
+      26.827884
+    ]
+  },
+  "weather": {
+    "metar_station": "VIJP",
+    "lat": 26.8242,
+    "lon": 75.812202
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      26.8242,
+      75.812202
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

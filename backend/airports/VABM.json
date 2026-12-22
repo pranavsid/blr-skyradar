@@ -1,0 +1,82 @@
+{
+  "icao": "VABM",
+  "iata": "IXG",
+  "name": "Belagavi Airport",
+  "short_name": "Belagavi",
+  "city": "Belgaum",
+  "country": "India",
+  "arp": [
+    74.618301,
+    15.8593
+  ],
+  "elevation_m": 758.0,
+  "elevation_ft": 2487,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "08/26",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "08",
+          "lon": 74.610298,
+          "lat": 15.858
+        },
+        {
+          "id": "26",
+          "lon": 74.626297,
+          "lat": 15.8609
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 15.409,
+      "lomin": 74.15,
+      "lamax": 16.309,
+      "lomax": 75.086
+    }
+  },
+  "scene": {
+    "island_radius_m": 2700,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.618301,
+        15.857915
+      ],
+      "zoom": 13.68,
+      "pitch": 45,
+      "bearing": -43.3
+    },
+    "terminal": [
+      74.611231,
+      15.862914
+    ]
+  },
+  "weather": {
+    "metar_station": "VABM",
+    "lat": 15.8593,
+    "lon": 74.618301
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      15.8593,
+      74.618301
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

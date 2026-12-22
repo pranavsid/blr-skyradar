@@ -1,0 +1,82 @@
+{
+  "icao": "VEGY",
+  "iata": "GAY",
+  "name": "Gaya Airport",
+  "short_name": "Gaya",
+  "city": "Gaya",
+  "country": "India",
+  "arp": [
+    84.951202,
+    24.744301
+  ],
+  "elevation_m": 115.8,
+  "elevation_ft": 380,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 84.940201,
+          "lat": 24.746799
+        },
+        {
+          "id": "28",
+          "lon": 84.962097,
+          "lat": 24.741899
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 24.294,
+      "lomin": 84.456,
+      "lamax": 25.194,
+      "lomax": 85.447
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        84.951202,
+        24.742814
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -18.8
+    },
+    "terminal": [
+      84.94375,
+      24.748916
+    ]
+  },
+  "weather": {
+    "metar_station": "VEGY",
+    "lat": 24.744301,
+    "lon": 84.951202
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      24.744301,
+      84.951202
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

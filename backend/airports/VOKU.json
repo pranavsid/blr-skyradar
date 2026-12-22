@@ -1,0 +1,82 @@
+{
+  "icao": "VOKU",
+  "iata": "KJB",
+  "name": "Kurnool Airport",
+  "short_name": "Kurnool",
+  "city": "Orvakal",
+  "country": "India",
+  "arp": [
+    78.16923,
+    15.716288
+  ],
+  "elevation_m": 280.4,
+  "elevation_ft": 920,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 78.159119,
+          "lat": 15.717823
+        },
+        {
+          "id": "28",
+          "lon": 78.177536,
+          "lat": 15.715044
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 15.266,
+      "lomin": 77.702,
+      "lamax": 16.166,
+      "lomax": 78.637
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        78.16923,
+        15.714801
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": -23.7
+    },
+    "terminal": [
+      78.161411,
+      15.713472
+    ]
+  },
+  "weather": {
+    "metar_station": "VOKU",
+    "lat": 15.716288,
+    "lon": 78.16923
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      15.716288,
+      78.16923
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

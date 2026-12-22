@@ -1,0 +1,82 @@
+{
+  "icao": "VOAT",
+  "iata": "AGX",
+  "name": "Agatti Airport",
+  "short_name": "Agatti",
+  "city": "Agatti",
+  "country": "India",
+  "arp": [
+    72.176003,
+    10.8237
+  ],
+  "elevation_m": 4.3,
+  "elevation_ft": 14,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "04/22",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "04",
+          "lon": 72.1726,
+          "lat": 10.8189
+        },
+        {
+          "id": "22",
+          "lon": 72.179497,
+          "lat": 10.8284
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 10.374,
+      "lomin": 71.718,
+      "lamax": 11.274,
+      "lomax": 72.634
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        72.176003,
+        10.822418
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": -87.1
+    },
+    "terminal": [
+      72.179533,
+      10.828426
+    ]
+  },
+  "weather": {
+    "metar_station": "VOAT",
+    "lat": 10.8237,
+    "lon": 72.176003
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      10.8237,
+      72.176003
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VIJU",
+  "iata": "IXJ",
+  "name": "Jammu Airport",
+  "short_name": "Jammu",
+  "city": "Jammu",
+  "country": "India",
+  "arp": [
+    74.838152,
+    32.688849
+  ],
+  "elevation_m": 303.6,
+  "elevation_ft": 996,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "18/36",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "18",
+          "lon": 74.8368,
+          "lat": 32.698399
+        },
+        {
+          "id": "36",
+          "lon": 74.837997,
+          "lat": 32.679901
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 32.239,
+      "lomin": 74.303,
+      "lamax": 33.139,
+      "lomax": 75.373
+    }
+  },
+  "scene": {
+    "island_radius_m": 2900,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.838152,
+        32.687362
+      ],
+      "zoom": 13.58,
+      "pitch": 45,
+      "bearing": 54.3
+    },
+    "terminal": [
+      74.842413,
+      32.681188
+    ]
+  },
+  "weather": {
+    "metar_station": "VIJU",
+    "lat": 32.688849,
+    "lon": 74.838152
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      32.688849,
+      74.838152
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

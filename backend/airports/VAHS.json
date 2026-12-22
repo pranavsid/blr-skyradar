@@ -1,0 +1,82 @@
+{
+  "icao": "VAHS",
+  "iata": "HSR",
+  "name": "Rajkot International Airport",
+  "short_name": "Rajkot Intl",
+  "city": "Rajkot",
+  "country": "India",
+  "arp": [
+    71.039391,
+    22.378824
+  ],
+  "elevation_m": 197.2,
+  "elevation_ft": 647,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 71.02877,
+          "lat": 22.36997
+        },
+        {
+          "id": "23",
+          "lon": 71.05073,
+          "lat": 22.38831
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 21.929,
+      "lomin": 70.553,
+      "lamax": 22.829,
+      "lomax": 71.526
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        71.039391,
+        22.37708
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -74.7
+    },
+    "terminal": [
+      71.032361,
+      22.38115
+    ]
+  },
+  "weather": {
+    "metar_station": "VAHS",
+    "lat": 22.378824,
+    "lon": 71.039391
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      22.378824,
+      71.039391
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

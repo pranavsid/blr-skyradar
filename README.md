@@ -83,6 +83,20 @@ ends and width, feed radius and box, METAR station, time zone, island radius, ca
 first record). The frontend loads it in `static/boot.js` before any script runs and reads `window.AIRPORT`.
 Runway flow votes per runway end and groups ends that are used together, so any runway layout works.
 
+### Building more airports
+
+`tools/build_airport.py` builds an airport's record and its map (`backend/airports/<ICAO>.map.json.gz`: OSM
+geometry and roads, with a quality grade) from OurAirports and OpenStreetMap:
+
+```bash
+python tools/build_airport.py VABB              # one airport
+python tools/build_airport.py --country IN      # every scheduled large/medium airport in India (97 today)
+```
+
+Overpass answers are cached in `data/build-cache/`, so a stopped run resumes. Any built airport opens with
+`/?ap=VABB` as a map preview: the page asks for no traffic, weather or stats, so it spends no feed quota.
+Only the record marked `"home": true` (VOBL), or `AIRPORT_ICAO`, gets live data.
+
 ## Project layout
 
 ```

@@ -1,0 +1,82 @@
+{
+  "icao": "VABJ",
+  "iata": "BHJ",
+  "name": "Bhuj Airport",
+  "short_name": "Bhuj",
+  "city": "Bhuj",
+  "country": "India",
+  "arp": [
+    69.670197,
+    23.2878
+  ],
+  "elevation_m": 81.7,
+  "elevation_ft": 268,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 69.661499,
+          "lat": 23.2798
+        },
+        {
+          "id": "23",
+          "lon": 69.678902,
+          "lat": 23.295799
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 22.838,
+      "lomin": 69.18,
+      "lamax": 23.738,
+      "lomax": 70.16
+    }
+  },
+  "scene": {
+    "island_radius_m": 3100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        69.670197,
+        23.28621
+      ],
+      "zoom": 13.48,
+      "pitch": 45,
+      "bearing": -77.6
+    },
+    "terminal": [
+      69.663762,
+      23.275529
+    ]
+  },
+  "weather": {
+    "metar_station": "VABJ",
+    "lat": 23.2878,
+    "lon": 69.670197
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      23.2878,
+      69.670197
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

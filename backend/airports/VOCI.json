@@ -1,0 +1,82 @@
+{
+  "icao": "VOCI",
+  "iata": "COK",
+  "name": "Cochin International Airport",
+  "short_name": "Cochin Intl",
+  "city": "Kochi",
+  "country": "India",
+  "arp": [
+    76.400838,
+    10.151047
+  ],
+  "elevation_m": 9.1,
+  "elevation_ft": 30,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "09/27",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "09",
+          "lon": 76.386398,
+          "lat": 10.1514
+        },
+        {
+          "id": "27",
+          "lon": 76.417397,
+          "lat": 10.1526
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 9.701,
+      "lomin": 75.944,
+      "lamax": 10.601,
+      "lomax": 76.858
+    }
+  },
+  "scene": {
+    "island_radius_m": 3600,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        76.400838,
+        10.149201
+      ],
+      "zoom": 13.27,
+      "pitch": 45,
+      "bearing": -34.9
+    },
+    "terminal": [
+      76.395649,
+      10.157403
+    ]
+  },
+  "weather": {
+    "metar_station": "VOCI",
+    "lat": 10.151047,
+    "lon": 76.400838
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      10.151047,
+      76.400838
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VOCB",
+  "iata": "CJB",
+  "name": "Coimbatore International Airport",
+  "short_name": "Coimbatore Intl",
+  "city": "Coimbatore",
+  "country": "India",
+  "arp": [
+    77.043404,
+    11.03
+  ],
+  "elevation_m": 403.6,
+  "elevation_ft": 1324,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "05/23",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "05",
+          "lon": 77.034897,
+          "lat": 11.0219
+        },
+        {
+          "id": "23",
+          "lon": 77.051903,
+          "lat": 11.0382
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 10.58,
+      "lomin": 76.585,
+      "lamax": 11.48,
+      "lomax": 77.502
+    }
+  },
+  "scene": {
+    "island_radius_m": 3100,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        77.043404,
+        11.02841
+      ],
+      "zoom": 13.48,
+      "pitch": 45,
+      "bearing": -76.9
+    },
+    "terminal": [
+      77.039445,
+      11.030702
+    ]
+  },
+  "weather": {
+    "metar_station": "VOCB",
+    "lat": 11.03,
+    "lon": 77.043404
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      11.03,
+      77.043404
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

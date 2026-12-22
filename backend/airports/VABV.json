@@ -1,0 +1,82 @@
+{
+  "icao": "VABV",
+  "iata": "BHU",
+  "name": "Bhavnagar Airport",
+  "short_name": "Bhavnagar",
+  "city": "Bhavnagar",
+  "country": "India",
+  "arp": [
+    72.185204,
+    21.752199
+  ],
+  "elevation_m": 13.4,
+  "elevation_ft": 44,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 46,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 72.1772,
+          "lat": 21.749001
+        },
+        {
+          "id": "25",
+          "lon": 72.194298,
+          "lat": 21.755501
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 21.302,
+      "lomin": 71.701,
+      "lamax": 22.202,
+      "lomax": 72.67
+    }
+  },
+  "scene": {
+    "island_radius_m": 2800,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        72.185204,
+        21.750763
+      ],
+      "zoom": 13.63,
+      "pitch": 45,
+      "bearing": -54.9
+    },
+    "terminal": [
+      72.183708,
+      21.75391
+    ]
+  },
+  "weather": {
+    "metar_station": "VABV",
+    "lat": 21.752199,
+    "lon": 72.185204
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      21.752199,
+      72.185204
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

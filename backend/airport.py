@@ -1,11 +1,13 @@
 """Airport records: everything the radar needs to know about one airport, in one JSON file per ICAO code.
 
-Records live in backend/airports/<ICAO>.json. `get(icao)` loads and validates one, `public(icao)` is what
-/api/airport serves, and `active()` is the airport this process watches (env AIRPORT_ICAO, else the first
-record in the directory). Nothing else in the backend or the frontend should hold an airport's numbers.
+Records live in backend/airports/<ICAO>.json, each airport's map (OSM geometry and roads, built by
+tools/build_airport.py) beside it in <ICAO>.map.json.gz. `get(icao)` loads and validates a record, `public(icao)`
+is what /api/airport serves, `map_gz(icao)` is the map as stored, and `active()` is the airport this process
+watches: env AIRPORT_ICAO, else the record marked "home": true. Nothing else in the backend or the frontend should hold an airport's numbers.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import os
@@ -140,8 +142,33 @@ def get(icao: str) -> Airport:
     return Airport(d)
 
 
+@lru_cache(maxsize=1)
+def _home() -> str:
+    homes = [i for i in ids() if json.loads((AIRPORTS_DIR / f"{i}.json").read_text(encoding="utf-8")).get("home")]
+    if len(homes) != 1:
+        raise ValueError(f"exactly one airport record needs \"home\": true, found {homes or 'none'}")
+    return homes[0]
+
+
 def active() -> Airport:
-    return get(os.getenv("AIRPORT_ICAO") or ids()[0])
+    return get(os.getenv("AIRPORT_ICAO") or _home())
+
+
+def map_path(icao: str) -> pathlib.Path:
+    return AIRPORTS_DIR / f"{get(icao).icao}.map.json.gz"
+
+
+@lru_cache(maxsize=8)
+def map_gz(icao: str) -> bytes:
+    """The airport's map, gzipped as stored. UnknownAirport when it has no map."""
+    p = map_path(icao)
+    if not p.is_file():
+        raise UnknownAirport(icao)
+    return p.read_bytes()
+
+
+def map_data(icao: str) -> dict:
+    return json.loads(gzip.decompress(map_gz(icao)))
 
 
 def public(icao: str | None = None) -> dict:
@@ -154,4 +181,8 @@ def public(icao: str | None = None) -> dict:
             e["heading"] = round(heads[e["id"]], 1)
     d["scene"]["island_radius_m"] = ap.island_radius_m()
     d["flow_groups"] = [{**g, "heading": round(g["heading"], 1)} for g in ap.flow_groups()]
+    # only the watched airport has live traffic, weather and stats; any other is a map preview for now
+    d["watched"] = ap.icao == active().icao
+    d["map_url"] = f"/api/airport/map?ap={ap.icao}" if map_path(ap.icao).is_file() else None
+    d.pop("home", None)
     return d

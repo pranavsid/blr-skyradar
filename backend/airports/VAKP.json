@@ -1,0 +1,82 @@
+{
+  "icao": "VAKP",
+  "iata": "KLH",
+  "name": "Kolhapur Airport",
+  "short_name": "Kolhapur",
+  "city": "Kolhapur",
+  "country": "India",
+  "arp": [
+    74.289398,
+    16.6647
+  ],
+  "elevation_m": 608.4,
+  "elevation_ft": 1996,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 74.283302,
+          "lat": 16.6625
+        },
+        {
+          "id": "25",
+          "lon": 74.295403,
+          "lat": 16.6668
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 16.215,
+      "lomin": 73.82,
+      "lamax": 17.115,
+      "lomax": 74.759
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        74.289398,
+        16.663418
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": -53.0
+    },
+    "terminal": [
+      74.282714,
+      16.665272
+    ]
+  },
+  "weather": {
+    "metar_station": "VAKP",
+    "lat": 16.6647,
+    "lon": 74.289398
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      16.6647,
+      74.289398
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

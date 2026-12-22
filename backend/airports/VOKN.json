@@ -1,0 +1,82 @@
+{
+  "icao": "VOKN",
+  "iata": "CNN",
+  "name": "Kannur International Airport",
+  "short_name": "Kannur Intl",
+  "city": "Kannur",
+  "country": "India",
+  "arp": [
+    75.544979,
+    11.916343
+  ],
+  "elevation_m": 100.6,
+  "elevation_ft": 330,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "07/25",
+      "width_m": 45,
+      "ends": [
+        {
+          "id": "07",
+          "lon": 75.531208,
+          "lat": 11.912651
+        },
+        {
+          "id": "25",
+          "lon": 75.557429,
+          "lat": 11.922481
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 11.466,
+      "lomin": 75.085,
+      "lamax": 12.366,
+      "lomax": 76.005
+    }
+  },
+  "scene": {
+    "island_radius_m": 3400,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        75.544979,
+        11.914599
+      ],
+      "zoom": 13.35,
+      "pitch": 45,
+      "bearing": -53.6
+    },
+    "terminal": [
+      75.548322,
+      11.914561
+    ]
+  },
+  "weather": {
+    "metar_station": "VOKN",
+    "lat": 11.916343,
+    "lon": 75.544979
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      11.916343,
+      75.544979
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}

@@ -1,0 +1,82 @@
+{
+  "icao": "VIPT",
+  "iata": "PGH",
+  "name": "Pantnagar Airport",
+  "short_name": "Pantnagar",
+  "city": "Pantnagar",
+  "country": "India",
+  "arp": [
+    79.473701,
+    29.0334
+  ],
+  "elevation_m": 234.4,
+  "elevation_ft": 769,
+  "tz": {
+    "name": "Asia/Kolkata",
+    "offset_min": 330,
+    "label": "IST"
+  },
+  "runways": [
+    {
+      "name": "10/28",
+      "width_m": 30,
+      "ends": [
+        {
+          "id": "10",
+          "lon": 79.468102,
+          "lat": 29.0341
+        },
+        {
+          "id": "28",
+          "lon": 79.479401,
+          "lat": 29.0327
+        }
+      ]
+    }
+  ],
+  "feed": {
+    "radius_nm": 38,
+    "bbox": {
+      "lamin": 28.583,
+      "lomin": 78.959,
+      "lamax": 29.483,
+      "lomax": 79.988
+    }
+  },
+  "scene": {
+    "island_radius_m": 2500,
+    "ring_km": [
+      10,
+      20,
+      30,
+      40
+    ],
+    "ils_length_m": 15000,
+    "camera": {
+      "center": [
+        79.473701,
+        29.032118
+      ],
+      "zoom": 13.79,
+      "pitch": 45,
+      "bearing": -24.5
+    },
+    "terminal": [
+      79.473376,
+      29.031062
+    ]
+  },
+  "weather": {
+    "metar_station": "VIPT",
+    "lat": 29.0334,
+    "lon": 79.473701
+  },
+  "demo": {
+    "label": null,
+    "route_ref": [
+      29.0334,
+      79.473701
+    ]
+  },
+  "source": "OurAirports (public domain); time zone: Open-Meteo"
+}
