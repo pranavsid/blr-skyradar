@@ -181,8 +181,7 @@ def public(icao: str | None = None) -> dict:
             e["heading"] = round(heads[e["id"]], 1)
     d["scene"]["island_radius_m"] = ap.island_radius_m()
     d["flow_groups"] = [{**g, "heading": round(g["heading"], 1)} for g in ap.flow_groups()]
-    # only the watched airport has live traffic, weather and stats; any other is a map preview for now
-    d["watched"] = ap.icao == active().icao
+    # every airport is live while watched; the home one also has the demo simulator and BMTC buses
+    d["home"] = ap.icao == active().icao
     d["map_url"] = f"/api/airport/map?ap={ap.icao}" if map_path(ap.icao).is_file() else None
-    d.pop("home", None)
     return d

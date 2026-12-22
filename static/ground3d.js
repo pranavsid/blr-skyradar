@@ -297,7 +297,7 @@
     const t = performance.now();
     const dt = lastT ? clamp((t - lastT) / 1000, 0, 0.25) : 0;
     lastT = t;
-    if (window.AIRPORT.watched && t - busFetch > 30000) { busFetch = t; pollBuses(mode); }
+    if (window.AIRPORT.home && t - busFetch > 30000) { busFetch = t; pollBuses(mode); }
     const out = [];
     if (!net) return out;
     const add = (veh, x, y, hdg, minPx, cap, extra) => {

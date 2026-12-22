@@ -9,6 +9,10 @@ also reports the aircraft type and registration, which picks a better 3D model.
 """
 from __future__ import annotations
 
+import asyncio
+import time
+from urllib.parse import urlsplit
+
 from .geo import AP, ARP, BBOX
 
 FT = 0.3048
@@ -21,6 +25,35 @@ RADIUS_NM = AP.feed["radius_nm"]
 URL = f"https://api.adsb.lol/v2/point/{ARP[1]}/{ARP[0]}/{RADIUS_NM}"
 ADSBFI_URL = f"https://opendata.adsb.fi/api/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{RADIUS_NM}"
 FLYITALY_URL = f"https://api.flyitalyadsb.com/v2/lat/{ARP[1]}/lon/{ARP[0]}/dist/{round(RADIUS_NM * 1.852)}"  # km
+
+
+def point_urls(lon: float, lat: float, radius_nm: float) -> dict[str, str]:
+    """The point query for an airport on each feed that has one (same answer shape as ADSB.lol)."""
+    return {
+        "adsbfi": f"https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{radius_nm}",
+        "airplaneslive": f"https://api.airplanes.live/v2/point/{lat}/{lon}/{radius_nm}",
+        "adsblol": f"https://api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}",
+    }
+
+
+# adsb.fi and airplanes.live allow about one request a second per IP, for all airports together: every request
+# to a host waits its turn behind the last one.
+MIN_GAP_S = {"opendata.adsb.fi": 1.1, "api.airplanes.live": 1.1}
+_gates: dict[tuple, tuple[asyncio.Lock, list]] = {}  # (host, event loop) -> lock, [last request time]
+
+
+async def gate(url: str) -> None:
+    """Wait until `url`'s host may be asked again; returns at once for hosts with no limit."""
+    host = urlsplit(url).hostname or ""
+    gap = MIN_GAP_S.get(host)
+    if not gap:
+        return
+    lock, last = _gates.setdefault((host, id(asyncio.get_running_loop())), (asyncio.Lock(), [0.0]))
+    async with lock:
+        wait = last[0] + gap - time.monotonic()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        last[0] = time.monotonic()
 
 
 def _num(v):

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from . import airlines, stands
 from .airport import FLOW_ALIGN_DEG
-from .geo import AP, ARP, FIELD_ELEV_M, G, RUNWAYS, angle_diff, bearing_deg, distance_m, to_enu
+from .geo import AP, ARP, FIELD_ELEV_M, HOME, G, RUNWAYS, angle_diff, distance_m
 
 log = logging.getLogger("tracker")
 
@@ -88,6 +88,11 @@ class Aircraft:
     category: str = "overflight"
     trail: deque = field(default_factory=lambda: deque(maxlen=TRAIL_POINTS))
     trail_t: deque = field(default_factory=lambda: deque(maxlen=TRAIL_POINTS))
+    site: object = field(default=None, repr=False, compare=False)  # geo.Site it is tracked at; None = HOME
+
+    def __post_init__(self):
+        if self.site is not None and self.alt_m == FIELD_ELEV_M:
+            self.alt_m = self.site.elev  # on the ground at its own airport until heard
     stand: str | None = None  # stand ref when parked, or when heard standing on one
     parked_since: float | None = None  # set when parked on a stand without being heard
     parked_until: float | None = None
@@ -118,9 +123,10 @@ class Aircraft:
 
     def classify(self):
         """Arrival / departure / overflight heuristic around the airport, sticky once decided."""
-        agl = self.alt_m - FIELD_ELEV_M
-        dist = distance_m(self.lon, self.lat, *ARP)
-        to_apt = bearing_deg(self.lon, self.lat, *ARP)
+        site = self.site or HOME
+        agl = self.alt_m - site.elev
+        dist = site.distance_m(self.lon, self.lat, *site.arp)
+        to_apt = site.bearing_deg(self.lon, self.lat, *site.arp)
         inbound = abs(angle_diff(self.track, to_apt)) < 75
         vr = self.vertical_rate
         prev = self.category
@@ -149,7 +155,7 @@ class Aircraft:
 
     def to_dict(self) -> dict:
         info = airlines.lookup(self.callsign, self.typecode)
-        agl = max(0.0, self.alt_m - FIELD_ELEV_M)
+        agl = max(0.0, self.alt_m - (self.site or HOME).elev)
         return {
             "icao24": self.icao24,
             "callsign": self.callsign or self.icao24.upper(),
@@ -193,10 +199,11 @@ class Aircraft:
 
 
 class Tracker:
-    def __init__(self, parked_file: str | pathlib.Path | None = None, stand_list: list | None = None):
+    def __init__(self, parked_file: str | pathlib.Path | None = None, stand_list: list | None = None, site=None):
+        self.site = site or HOME  # the airport this tracker follows (geo.Site)
         self.aircraft: dict[str, Aircraft] = {}
         self.parked: dict[str, Aircraft] = {}  # icao24 -> aircraft left on a stand, not heard since
-        self.stands = stands.load() if stand_list is None else stand_list
+        self.stands = stands.load(site=self.site) if stand_list is None else stand_list
         self.by_ref = {s.ref: s for s in self.stands}
         self.parked_file = pathlib.Path(parked_file) if parked_file else None
         self._saved = 0.0
@@ -206,7 +213,7 @@ class Tracker:
 
     # ---------- stands ----------
     def nearest_stand(self, lon: float, lat: float, max_m: float = STAND_NEAR_M):
-        e, n = to_enu(lon, lat)
+        e, n = self.site.to_enu(lon, lat)
         best = min(self.stands, key=lambda s: (s.e - e) ** 2 + (s.n - n) ** 2, default=None)
         if best and math.hypot(best.e - e, best.n - n) <= max_m:
             return best
@@ -222,7 +229,7 @@ class Tracker:
         return False
 
     def free_stand(self, lon: float, lat: float, skip: str | None = None):
-        e, n = to_enu(lon, lat)
+        e, n = self.site.to_enu(lon, lat)
         for s in sorted(self.stands, key=lambda s: (s.e - e) ** 2 + (s.n - n) ** 2):
             if not self._taken(s, skip):
                 return s
@@ -231,7 +238,7 @@ class Tracker:
     def _put_on(self, ac: Aircraft, s, since: float, assumed: bool):
         ac.stand = s.ref
         ac.lon, ac.lat = s.lonlat
-        ac.alt_m = FIELD_ELEV_M
+        ac.alt_m = self.site.elev
         ac.track = s.heading
         ac.velocity = ac.vertical_rate = ac.pitch = ac.roll = ac.turn_rate = 0.0
         ac.on_ground = True
@@ -251,8 +258,8 @@ class Tracker:
                 continue
             if now - a.last_seen > PRUNE_AFTER_S:
                 continue  # long gone (the poller was paused): prune drops it, it is not parked now
-            dist = distance_m(a.lon, a.lat, *ARP)
-            agl = a.alt_m - FIELD_ELEV_M
+            dist = self.site.distance_m(a.lon, a.lat, *self.site.arp)
+            agl = a.alt_m - self.site.elev
             landed = not a.on_ground and a.category == "arrival" and agl < LANDED_AGL_M and dist < LANDED_M
             if not (a.on_ground and dist < AIRFIELD_M) and not landed:
                 continue
@@ -286,7 +293,7 @@ class Tracker:
                 s = self.by_ref.get(r.get("stand"))
                 if not s or (r.get("parked_until") or 0) < now or self._taken(s):
                     continue
-                ac = Aircraft(icao24=r["icao24"])
+                ac = Aircraft(icao24=r["icao24"], site=self.site)
                 for k in Aircraft.PERSIST:
                     if k in r:
                         setattr(ac, k, r[k])
@@ -324,7 +331,7 @@ class Tracker:
                 ac.assumed = False
                 ac.stand = None
                 self._dirty = True
-            ac = ac or Aircraft(icao24=icao)
+            ac = ac or Aircraft(icao24=icao, site=self.site)
             tpos = float(s[I_TPOS] or s[I_LAST] or now)
             if ac.trail_t and tpos <= ac.trail_t[-1]:
                 ac.last_seen = now  # same position report polled twice; keep attitude as is
@@ -337,11 +344,11 @@ class Tracker:
             geo, baro = s[I_GEO], s[I_BARO]
             alt = msl_altitude(baro, geo)
             if on_ground:
-                alt = FIELD_ELEV_M
+                alt = self.site.elev
             elif alt is None:
                 alt = ac.alt_m  # keep last known altitude
             else:
-                alt = max(alt, FIELD_ELEV_M)  # never draw an airborne aircraft underground
+                alt = max(alt, self.site.elev)  # never draw an airborne aircraft underground
             # ADS-B's 6-bit character set pads with "@", and some feeds pass an unset callsign on as "@@@@@@@@";
             # an empty one keeps what another feed already gave
             cs = (s[I_CS] or "").replace("@", "").strip()
@@ -355,8 +362,8 @@ class Tracker:
             if not (on_ground and ac.velocity < GROUND_HOLD_MS and ac.trail):
                 # a standing or creeping aircraft reports noise as track: keep the heading it had
                 ac.track = float(s[I_TRK] if s[I_TRK] is not None else ac.track)
-                if prev_pos and distance_m(*prev_pos, ac.lon, ac.lat) >= MOVED_TRACK_M:
-                    moved = bearing_deg(*prev_pos, ac.lon, ac.lat)
+                if prev_pos and self.site.distance_m(*prev_pos, ac.lon, ac.lat) >= MOVED_TRACK_M:
+                    moved = self.site.bearing_deg(*prev_pos, ac.lon, ac.lat)
                     if s[I_TRK] is None or (on_ground and abs(angle_diff(moved, ac.track)) > GROUND_TRACK_DISAGREE_DEG):
                         ac.track = moved
             ac.vertical_rate = float(s[I_VR] or 0.0)
@@ -405,7 +412,7 @@ class Tracker:
                 continue
             d = a.to_dict()
             s = a.stand and self.by_ref.get(a.stand)
-            if s and a.velocity < 1.0 and distance_m(a.lon, a.lat, *s.lonlat) <= STAND_SNAP_M:
+            if s and a.velocity < 1.0 and self.site.distance_m(a.lon, a.lat, *s.lonlat) <= STAND_SNAP_M:
                 # standing on its stand: drawn squared up on it, nose in
                 d["lon"], d["lat"] = (round(v, 6) for v in s.lonlat)
                 d["track"] = s.heading
@@ -417,20 +424,22 @@ class Tracker:
         return out
 
 
-def runway_flow(aircraft: list[dict]) -> dict:
+def runway_flow(aircraft: list[dict], site=None) -> dict:
     """Infer the active runway direction from low, nearby traffic aligned with a runway end.
 
     Each aircraft votes for the runway end whose heading its track follows; ends used together (parallel
     runways, same direction) share one tally, and the busiest group is the flow.
     """
-    ends = AP.runway_ends()
-    groups = AP.flow_groups()
+    ap, arp = (site.ap, site.arp) if site else (AP, ARP)
+    dist = site.distance_m if site else distance_m
+    ends = ap.runway_ends()
+    groups = ap.flow_groups()
     group_of = {i: g for g in groups for i in g["ends"]}
     votes = {g["key"]: 0.0 for g in groups}
     for a in aircraft:
         if a["agl_m"] > 1500 or a["velocity"] < 30:
             continue
-        if distance_m(a["lon"], a["lat"], *ARP) > 25000:
+        if dist(a["lon"], a["lat"], *arp) > 25000:
             continue
         best = min(ends, key=lambda e: abs(angle_diff(e["heading"], a["track"])))
         if abs(angle_diff(best["heading"], a["track"])) < FLOW_ALIGN_DEG:

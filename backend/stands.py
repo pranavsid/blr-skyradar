@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import math
 import pathlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import airport
-from .geo import AP, from_enu, to_enu
+from .geo import HOME
 
 
 
@@ -22,10 +22,11 @@ class Stand:
     e: float
     n: float
     heading: float  # deg true the nose points
+    site: object = field(default=None, repr=False, compare=False)  # geo.Site e/n are measured at; None = HOME
 
     @property
     def lonlat(self) -> tuple[float, float]:
-        return from_enu(self.e, self.n)
+        return (self.site or HOME).from_enu(self.e, self.n)
 
 
 def _nearest_on_segments(e, n, segs):
@@ -41,11 +42,13 @@ def _nearest_on_segments(e, n, segs):
     return best
 
 
-def load(path: pathlib.Path | None = None) -> list[Stand]:
-    """Stands from an airport.json-shaped file at `path`, or from the active airport's map."""
+def load(path: pathlib.Path | None = None, site=None) -> list[Stand]:
+    """Stands from an airport.json-shaped file at `path`, or from the airport's map (`site`, default HOME)."""
+    site = site or HOME
+    to_enu = site.to_enu
     try:
-        j = json.loads(path.read_text()) if path else airport.map_data(AP.icao)["airport"]
-    except (OSError, ValueError, KeyError):
+        j = json.loads(path.read_text()) if path else airport.map_data(site.icao)["airport"]
+    except (OSError, ValueError, KeyError, airport.UnknownAirport):
         return []
     segs = []
     for tw in j.get("taxiways", []):
@@ -60,5 +63,5 @@ def load(path: pathlib.Path | None = None) -> list[Stand]:
         if ref in seen:
             ref = f"{ref} ({len(out) + 1})"
         seen.add(ref)
-        out.append(Stand(ref, e, n, round(hdg, 1)))
+        out.append(Stand(ref, e, n, round(hdg, 1), site))
     return out

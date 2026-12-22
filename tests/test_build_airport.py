@@ -96,7 +96,7 @@ def test_map_endpoint():
     assert r.status_code == 200 and r.json()["icao"] == "VOBL"
     assert c.get("/api/airport/map?ap=ZZZZ").status_code == 404
     rec = c.get("/api/airport?ap=VOBL").json()
-    assert rec["watched"] and rec["map_url"] == "/api/airport/map?ap=VOBL" and "home" not in rec
+    assert rec["home"] and rec["map_url"] == "/api/airport/map?ap=VOBL"
 
 
 @pytest.mark.parametrize("icao", airport.ids())
@@ -106,6 +106,6 @@ def test_every_built_airport_loads(icao):
     assert rec["map_url"], f"{icao} has no map"
     assert rec["runways"] and all(r["width_m"] > 0 for r in rec["runways"])
     assert rec["flow_groups"] and 2000 <= rec["scene"]["island_radius_m"] <= 9000
-    assert rec["watched"] == (icao == airport.active().icao)
+    assert rec["home"] == (icao == airport.active().icao)
     m = airport.map_data(icao)
     assert m["grade"] in ("full", "basic", "minimal") and m["airport"]["runways"] and m["airport"]["terminals"]

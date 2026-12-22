@@ -113,7 +113,7 @@
   async function fetchStats() {
     const mode = currentMode();
     try {
-      const s = await getJson(`/api/stats?mode=${mode}`);
+      const s = await getJson(`/api/stats?mode=${mode}&ap=${window.AIRPORT.icao}`);
       if (mode !== currentMode()) return;
       state.stats = s;
       renderStats();
@@ -192,7 +192,7 @@
 
   // ---------------------------------------------------------------- weather
   async function fetchWeather() {
-    const q = new URLSearchParams({mode: currentMode()});
+    const q = new URLSearchParams({mode: currentMode(), ap: window.AIRPORT.icao});
     if (wxForce) q.set('wx', wxForce);
     try {
       const w = await getJson(`/api/weather?${q}`);
@@ -218,7 +218,7 @@
       const ls = t.live_status || {};
       const demo = t.source === 'demo';
       const names = [];
-      if (!demo && ls.last_success_age_s != null && ls.last_success_age_s < 75) names.push(t.source === 'opensky' ? 'OpenSky' : 'ADSB.lol');
+      if (!demo && window.AIRPORT.home && ls.last_success_age_s != null && ls.last_success_age_s < 75) names.push(t.source === 'opensky' ? 'OpenSky' : 'ADSB.lol');
       if (!demo) for (const ex of Object.values(ls.extra_sources || {})) if (ex.ok) names.push(ex.label);
       const ages = t.aircraft.filter((a) => !a.parked).map((a) => t.server_time - a.time_position).filter((x) => x >= 0).sort((a, b) => a - b);
       const median = ages.length ? Math.round(ages[Math.floor(ages.length / 2)]) : null;
@@ -249,13 +249,8 @@
     $('pFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   }
 
-  // A map preview (an airport this server does not watch) has no stats or weather yet: ask for none.
-  if (!window.AIRPORT.watched) {
-    $('pLive').className = 'p-live demo';
-    $('pLiveText').textContent = 'Preview';
-    $('pLiveLine').textContent = 'Map preview. Live aircraft, weather and stats are not on for this airport yet.';
-    return;
-  }
+  // the demo flies the home airport only: elsewhere there is no switch to it
+  if (!window.AIRPORT.home) $('modeToggle')?.closest('.switch')?.classList.add('hidden');
   fetchStats();
   fetchWeather();
   setInterval(fetchStats, STATS_MS);
