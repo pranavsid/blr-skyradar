@@ -141,8 +141,10 @@
 
   // ------------------------------------------------------------------ dead reckoning
   /** Advance a server state to time t along its track, using its turn rate for curves. */
+  // On the ground aircraft turn and stop, so a ground report is carried forward for less time than an airborne one.
+  const GROUND_PREDICT_S = 15;
   function predict(p, t) {
-    const dt = Math.min(Math.max(t - p.t0, 0), 45);
+    const dt = Math.min(Math.max(t - p.t0, 0), p.on_ground ? GROUND_PREDICT_S : 45);
     const v = p.velocity || 0;
     const w = (p.turn_rate || 0) * D2R;
     const turnT = Math.min(dt, 20); // do not keep turning forever on stale data

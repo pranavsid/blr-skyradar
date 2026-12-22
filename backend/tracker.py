@@ -19,6 +19,12 @@ TRAIL_POINTS = 40
 PRUNE_AFTER_S = 180
 GROUND_HOLD_MS = 3.0  # on the ground below this speed (m/s), the last good track is kept
 STALE_POSITION_S = 60  # hide (but keep tracking) aircraft whose last position is older than this
+# Feeds often send ground positions with no track, or with a stale one (the heading it taxied onto the runway with),
+# so a jet rolling down the runway was drawn heading off across the grass. When the aircraft has moved this far
+# since its last report, the direction it moved is its track: always when no track came with the report, and on
+# the ground also when the reported track is more than GROUND_TRACK_DISAGREE_DEG off it.
+MOVED_TRACK_M = 40.0
+GROUND_TRACK_DISAGREE_DEG = 45.0
 
 # Parking (after Tiny BLR, src/world.mjs): ground coverage at BLR is thin and a parked aircraft usually stops
 # transmitting, so an aircraft that falls silent on the airfield, or just after touching down, is put on a stand and
@@ -325,6 +331,7 @@ class Tracker:
                 continue
             prev_track = ac.track if ac.trail else None
             prev_t = ac.time_position if ac.trail else None
+            prev_pos = (ac.lon, ac.lat) if ac.trail else None
 
             on_ground = bool(s[I_GND])
             geo, baro = s[I_GEO], s[I_BARO]
@@ -348,6 +355,10 @@ class Tracker:
             if not (on_ground and ac.velocity < GROUND_HOLD_MS and ac.trail):
                 # a standing or creeping aircraft reports noise as track: keep the heading it had
                 ac.track = float(s[I_TRK] if s[I_TRK] is not None else ac.track)
+                if prev_pos and distance_m(*prev_pos, ac.lon, ac.lat) >= MOVED_TRACK_M:
+                    moved = bearing_deg(*prev_pos, ac.lon, ac.lat)
+                    if s[I_TRK] is None or (on_ground and abs(angle_diff(moved, ac.track)) > GROUND_TRACK_DISAGREE_DEG):
+                        ac.track = moved
             ac.vertical_rate = float(s[I_VR] or 0.0)
             ac.on_ground = on_ground
             ac.squawk = s[I_SQK]
