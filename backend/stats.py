@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from . import airlines
-from .geo import AP, ARP, FIELD_ELEV_M, RUNWAYS, angle_diff, distance_m, runway_axis, to_enu
+from .geo import AP, FIELD_ELEV_M, HOME, angle_diff
 
 log = logging.getLogger("blr-radar.stats")
 
@@ -41,12 +41,13 @@ BOARD_ROWS = 15
 WIDE_MODELS = {"b787.glb", "a330.glb", "a350.glb", "b777.glb", "a380.glb"}
 
 
-def runway_end(lon: float, lat: float, track: float, on_ground: bool = False) -> str | None:
+def runway_end(lon: float, lat: float, track: float, on_ground: bool = False, site=None) -> str | None:
     """The runway end in use by an aircraft here, moving along `track`: "09L", "27R" ... or None if not on one."""
-    e, n = to_enu(lon, lat)
+    site = site or HOME
+    e, n = site.to_enu(lon, lat)
     best = None
-    for key, r in RUNWAYS.items():
-        w, u, hdg_a, ln = runway_axis(key)
+    for key, r in site.runways.items():
+        w, u, hdg_a, ln = site.runway_axis(key)
         dx, dy = e - w[0], n - w[1]
         s = dx * u[0] + dy * u[1]
         off = abs(dx * u[1] - dy * u[0])
@@ -60,17 +61,17 @@ def runway_end(lon: float, lat: float, track: float, on_ground: bool = False) ->
     return best[1] if best else None
 
 
-def ist_hhmm(t: float | None) -> str | None:
-    return datetime.fromtimestamp(t, TZ).strftime("%H:%M") if t else None
+def ist_hhmm(t: float | None, tz=TZ) -> str | None:
+    return datetime.fromtimestamp(t, tz).strftime("%H:%M") if t else None
 
 
-def ist_day_start(now: float) -> float:
-    d = datetime.fromtimestamp(now, TZ)
+def ist_day_start(now: float, tz=TZ) -> float:
+    d = datetime.fromtimestamp(now, tz)
     return d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
 
-def ist_hour(t: float) -> int:
-    return datetime.fromtimestamp(t, TZ).hour
+def ist_hour(t: float, tz=TZ) -> int:
+    return datetime.fromtimestamp(t, tz).hour
 
 
 def _info(callsign: str, typecode: str | None) -> dict:
@@ -86,15 +87,17 @@ def make_event(kind: str, t: float, icao24: str, callsign: str, typecode: str | 
             **_info(callsign, typecode)}
 
 
-def _state(a, parked: bool) -> dict:
-    return {"on_ground": a.on_ground, "agl": a.alt_m - FIELD_ELEV_M, "lon": a.lon, "lat": a.lat,
+def _state(a, parked: bool, site=None) -> dict:
+    return {"on_ground": a.on_ground, "agl": a.alt_m - (site or HOME).elev, "lon": a.lon, "lat": a.lat,
             "track": a.track, "vr": a.vertical_rate, "v": a.velocity, "category": a.category,
             "stand": a.stand, "assumed": a.assumed, "parked": parked, "t": a.time_position,
             "callsign": a.callsign, "typecode": a.typecode}
 
 
 class Stats:
-    def __init__(self, path: str | pathlib.Path | None = None):
+    def __init__(self, path: str | pathlib.Path | None = None, site=None):
+        self.site = site or HOME  # the airport whose movements these are (geo.Site)
+        self.tz = self.site.tz
         self.path = pathlib.Path(path) if path else None
         self.events: list[dict] = []
         self.seen: dict[str, list[str]] = {}  # IST date -> flights seen that day (icao24/callsign)
@@ -116,9 +119,9 @@ class Stats:
 
     def observe(self, tracker, now: float | None = None):
         now = now or time.time()
-        cur = {k: _state(a, False) for k, a in tracker.aircraft.items()}
-        cur.update({k: _state(a, True) for k, a in tracker.parked.items()})
-        day = datetime.fromtimestamp(now, TZ).date().isoformat()
+        cur = {k: _state(a, False, self.site) for k, a in tracker.aircraft.items()}
+        cur.update({k: _state(a, True, self.site) for k, a in tracker.parked.items()})
+        day = datetime.fromtimestamp(now, self.tz).date().isoformat()
         seen = self.seen.setdefault(day, [])
         seen_set = set(seen)
         for k, s in cur.items():
@@ -143,11 +146,11 @@ class Stats:
         # landing
         if airborne_before and p["agl"] < LOW_AGL_M and (s["on_ground"] or s["parked"]):
             if s["parked"]:
-                rw = runway_end(p["lon"], p["lat"], p["track"]) if p["category"] == "arrival" else None
+                rw = runway_end(p["lon"], p["lat"], p["track"], site=self.site) if p["category"] == "arrival" else None
                 t = p["t"]
             else:
-                rw = runway_end(s["lon"], s["lat"], s["track"], on_ground=True) or \
-                    runway_end(p["lon"], p["lat"], p["track"])
+                rw = runway_end(s["lon"], s["lat"], s["track"], on_ground=True, site=self.site) or \
+                    runway_end(p["lon"], p["lat"], p["track"], site=self.site)
             if rw:
                 self._add(make_event("land", t, k, cs, tc, rw, inferred=s["parked"]))
         # take-off
@@ -155,10 +158,10 @@ class Stats:
             rw = None
             inferred = False
             if p is not None and p["on_ground"] and not p["parked"]:
-                rw = runway_end(s["lon"], s["lat"], s["track"]) or runway_end(p["lon"], p["lat"], p["track"], True)
+                rw = runway_end(s["lon"], s["lat"], s["track"], site=self.site) or runway_end(p["lon"], p["lat"], p["track"], True, site=self.site)
             elif (s["category"] == "departure" and s["agl"] < CLIMB_AGL_M and s["vr"] > 0.5
                   and (p is None or p["agl"] < CLIMB_AGL_M)):
-                rw = runway_end(s["lon"], s["lat"], s["track"])
+                rw = runway_end(s["lon"], s["lat"], s["track"], site=self.site)
                 inferred = True
             if rw:
                 self._add(make_event("takeoff", t, k, cs, tc, rw, inferred=inferred))
@@ -176,7 +179,7 @@ class Stats:
         if self.events and self.events[0]["t"] < cut:
             self.events = [e for e in self.events if e["t"] >= cut]
             self._dirty = True
-        today = datetime.fromtimestamp(now, TZ).date().isoformat()
+        today = datetime.fromtimestamp(now, self.tz).date().isoformat()
         for d in [d for d in self.seen if d != today]:
             del self.seen[d]
 
@@ -206,7 +209,7 @@ class Stats:
             log.warning("could not write %s: %s", self.path, e)
 
     def flights_seen(self, now: float) -> int:
-        return len(self.seen.get(datetime.fromtimestamp(now, TZ).date().isoformat(), []))
+        return len(self.seen.get(datetime.fromtimestamp(now, self.tz).date().isoformat(), []))
 
 
 # ---------- summary (shared by live and demo) ----------
@@ -238,7 +241,7 @@ def _type_label(tc: str) -> str:
     return airlines.TYPES.get(tc, (None, tc))[1]
 
 
-def phase_of(a: dict, events_by: dict[str, dict]) -> str | None:
+def phase_of(a: dict, events_by: dict[str, dict], site=None) -> str | None:
     """approach, landing, taxi-in, parked, taxi-out, take-off, climb; None for overflights."""
     mine = events_by.get(a["icao24"], {})
     land, off, to = (mine.get(k) for k in ("land", "off", "takeoff"))
@@ -253,7 +256,7 @@ def phase_of(a: dict, events_by: dict[str, dict]) -> str | None:
         return "take-off" if a["velocity"] > 30 else "taxi-out"
     agl = a["agl_m"]
     if a["category"] == "arrival":
-        return "landing" if agl < 150 and runway_end(a["lon"], a["lat"], a["track"]) else "approach"
+        return "landing" if agl < 150 and runway_end(a["lon"], a["lat"], a["track"], site=site) else "approach"
     if a["category"] == "departure":
         return "take-off" if agl < 300 else "climb"
     return None
@@ -273,14 +276,15 @@ def _event_fits(ph: str, a: dict, ev: dict, now: float) -> bool:
 DEPARTING = {"taxi-out", "take-off", "climb"}
 
 
-def board(aircraft: list[dict], events: list[dict], now: float, place_of) -> dict:
+def board(aircraft: list[dict], events: list[dict], now: float, place_of, site=None) -> dict:
+    tz = (site or HOME).tz
     """Arrivals and departures, newest first: those on the picture now, then recent ones that have left it."""
     events_by: dict[str, dict] = {}
     for e in events:
         events_by.setdefault(e["icao24"], {})[e["kind"]] = e
     rows = {"arrivals": {}, "departures": {}}
     for a in aircraft:
-        ph = phase_of(a, events_by)
+        ph = phase_of(a, events_by, site)
         mine = events_by.get(a["icao24"], {})
         if ph is None:
             continue
@@ -293,7 +297,7 @@ def board(aircraft: list[dict], events: list[dict], now: float, place_of) -> dic
         rows[side][a["icao24"]] = {
             "icao24": a["icao24"], "callsign": a["callsign"], "airline": a.get("airline"), "color": a.get("color"),
             "typecode": a.get("typecode"), "phase": ph, "stand": a.get("stand") or (ev or {}).get("stand"),
-            "time": ist_hhmm(ev["t"]) if ev else None, "_t": ev["t"] if ev else now + 1 - a.get("agl_m", 0) / 1e5,
+            "time": ist_hhmm(ev["t"], tz) if ev else None, "_t": ev["t"] if ev else now + 1 - a.get("agl_m", 0) / 1e5,
             "category": "arrival" if side == "arrivals" else "departure", "live": True,
         }
     for e in reversed(events):
@@ -307,7 +311,7 @@ def board(aircraft: list[dict], events: list[dict], now: float, place_of) -> dic
             "icao24": e["icao24"], "callsign": e["callsign"], "airline": e["airline"], "color": e["color"],
             "typecode": e["typecode"], "phase": ("parked" if on and on["t"] >= e["t"] else "taxi-in") if side == "arrivals" else "climb",
             "stand": on["stand"] if on and on["t"] >= e["t"] and side == "arrivals" else None,
-            "time": ist_hhmm(e["t"]), "_t": e["t"], "category": "arrival" if side == "arrivals" else "departure",
+            "time": ist_hhmm(e["t"], tz), "_t": e["t"], "category": "arrival" if side == "arrivals" else "departure",
             "live": False,
         }
     out = {}
@@ -325,11 +329,12 @@ def _top(counter: dict, n: int = 6) -> list:
     return sorted(counter.values(), key=lambda x: -x["count"])[:n]
 
 
-def summary(events: list[dict], aircraft: list[dict], now: float, flights_seen: int, place_of) -> dict:
+def summary(events: list[dict], aircraft: list[dict], now: float, flights_seen: int, place_of, site=None) -> dict:
+    tz = (site or HOME).tz
     events = sorted(events, key=lambda e: e["t"])
     moves = [e for e in events if e["kind"] in ("land", "takeoff")]
     hour_ago = now - 3600
-    day0 = ist_day_start(now)
+    day0 = ist_day_start(now, tz)
     today = [e for e in moves if e["t"] >= day0]
     al: dict[str, dict] = {}
     ty: dict[str, dict] = {}
@@ -342,10 +347,10 @@ def summary(events: list[dict], aircraft: list[dict], now: float, flights_seen: 
     hourly = [0] * 24
     for e in moves:
         if e["t"] > now - KEEP_S:
-            hourly[ist_hour(e["t"])] += 1
+            hourly[ist_hour(e["t"], tz)] += 1
     today_hours = [0] * 24
     for e in today:
-        today_hours[ist_hour(e["t"])] += 1
+        today_hours[ist_hour(e["t"], tz)] += 1
     busiest = max(range(24), key=lambda h: (today_hours[h], -h)) if today else None
     tin, tout = taxi_times(events)
     last_land = next((e for e in reversed(moves) if e["kind"] == "land"), None)
@@ -367,18 +372,18 @@ def summary(events: list[dict], aircraft: list[dict], now: float, flights_seen: 
         },
         "taxi_min": {"in_median": _median(tin), "out_median": _median(tout), "in_n": len(tin), "out_n": len(tout)},
         "runways": {
-            "landing": {"end": last_land["runway"], "last_seen": ist_hhmm(last_land["t"]),
+            "landing": {"end": last_land["runway"], "last_seen": ist_hhmm(last_land["t"], tz),
                         "age_s": round(now - last_land["t"])} if last_land else None,
-            "departing": {"end": last_to["runway"], "last_seen": ist_hhmm(last_to["t"]),
+            "departing": {"end": last_to["runway"], "last_seen": ist_hhmm(last_to["t"], tz),
                           "age_s": round(now - last_to["t"])} if last_to else None,
         },
         "hourly": hourly,
-        "hour_now": ist_hour(now),
+        "hour_now": ist_hour(now, tz),
         "records": {
             "highest": {"callsign": hi["callsign"], "icao24": hi["icao24"], "ft": hi["alt_ft"]} if hi else None,
             "fastest": {"callsign": fast["callsign"], "icao24": fast["icao24"], "kt": fast["speed_kt"]} if fast else None,
         },
-        "board": board(aircraft, events, now, place_of),
+        "board": board(aircraft, events, now, place_of, site),
     }
 
 

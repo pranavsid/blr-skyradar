@@ -94,8 +94,11 @@ python tools/build_airport.py --country IN      # every scheduled large/medium a
 ```
 
 Overpass answers are cached in `data/build-cache/`, so a stopped run resumes. Any built airport opens with
-`/?ap=VABB` as a map preview: the page asks for no traffic, weather or stats, so it spends no feed quota.
-Only the record marked `"home": true` (VOBL), or `AIRPORT_ICAO`, gets live data.
+`/?ap=VABB`, live: its own reader (`backend/fields.py`) polls adsb.fi every 10 s while someone watches,
+with its own stats and weather, and stops 5 min after the last viewer. At most `MAX_LIVE_FIELDS` (5) such
+airports run at once; past that the page says the server is busy. ADSB.lol stays the home airport's feed: other
+airports use it only when adsb.fi fails, at most `FIELD_ADSBLOL_PER_DAY` (200) calls a day. `AIRPLANESLIVE_KEY`
+adds airplanes.live. The demo and BMTC buses stay at the home airport (VOBL).
 
 ## Project layout
 

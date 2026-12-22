@@ -8,8 +8,10 @@
   wins): adsb.fi every 6 s (no key) and FlyItalyADSB every 10 s (FLYITALYADSB_KEY).
 * Keeps a rolling 40-point 3D trail per aircraft and derives AGL, pitch, bank and category.
 * Falls back to a deterministic demo simulation when live data is unavailable.
-* Airport stats (backend/stats.py), VOBL weather (backend/weather.py) and BMTC airport buses (backend/buses.py),
+* Airport stats (backend/stats.py), weather (backend/weather.py) and BMTC airport buses (backend/buses.py),
   polled only while the page is open.
+* Any other airport with a record (`?ap=VABB`) is live too while someone watches it, through its own reader
+  (backend/fields.py): adsb.fi first, at most MAX_LIVE_FIELDS such airports at once.
 * Serves the static frontend, so the whole app is a single Render Web Service.
 """
 from __future__ import annotations
@@ -30,7 +32,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import adsblol, buses, demo, routes, stats, weather
+from . import adsblol, buses, demo, fields, routes, stats, weather
 from . import airport as airports
 from .geo import BBOX
 from .tracker import Tracker, runway_flow
@@ -55,6 +57,7 @@ ADSBFI_ENABLED = os.getenv("ADSBFI_ENABLED", "1") != "0"
 ADSBFI_POLL_INTERVAL_S = float(os.getenv("ADSBFI_POLL_INTERVAL_S", "6"))
 FLYITALYADSB_KEY = os.getenv("FLYITALYADSB_KEY") or None
 FLYITALY_POLL_INTERVAL_S = max(10.0, float(os.getenv("FLYITALY_POLL_INTERVAL_S", "10")))
+AIRPLANESLIVE_KEY = os.getenv("AIRPLANESLIVE_KEY") or None  # airplanes.live now needs a key; only other airports use it
 PARKED_FILE = os.getenv("PARKED_FILE") or str(Path(__file__).resolve().parent.parent / "data" / "parked.json")
 STATS_FILE = os.getenv("STATS_FILE") or str(Path(__file__).resolve().parent.parent / "data" / "stats.json")
 OPENSKY_RETRY_S = float(os.getenv("OPENSKY_RETRY_S", "1800"))  # re-try a blocked OpenSky after this
@@ -312,6 +315,7 @@ class LiveFeed:
     async def poll_extra(self, client: httpx.AsyncClient, ex: ExtraFeed) -> str:
         if time.time() < ex.backoff_until:
             return LIMITED
+        await adsblol.gate(ex.url)  # adsb.fi's one-a-second limit is shared with the other airports
         try:
             r = await client.get(ex.url, headers=ex.headers, timeout=HTTP_TIMEOUT)
         except httpx.HTTPError as exc:
@@ -377,6 +381,40 @@ feed = LiveFeed()
 airport_stats = stats.Stats(STATS_FILE)
 feed.tracker.listeners.append(airport_stats.observe)
 wx_feed = weather.WeatherFeed(active=lambda: not feed.idle)
+HOME_ICAO = airports.active().icao
+pool = fields.Pool(start=os.getenv("DISABLE_POLLER") != "1", adsblol_key=ADSBLOL_API_KEY,
+                   airplaneslive_key=AIRPLANESLIVE_KEY)
+
+
+def _other(ap: str | None) -> str | None:
+    """The ICAO code when `ap` names an airport other than the home one; None for the home airport."""
+    if not ap:
+        return None
+    try:
+        icao = airports.get(ap).icao
+    except airports.UnknownAirport:
+        raise HTTPException(404, f"No airport record for {ap}")
+    return None if icao == HOME_ICAO else icao
+
+
+def _field(icao: str) -> fields.Field:
+    try:
+        return pool.get(icao)
+    except fields.Busy as b:
+        raise HTTPException(503, {"busy": True, "live": b.live, "max": pool.max_live,
+                                  "message": f"{len(b.live)} airports are live right now, the most this server runs. "
+                                             "Try again in a few minutes."})
+
+
+async def _first_poll(f: fields.Field):
+    """First visitor of an airport: wait briefly for its feed instead of answering with nothing."""
+    if f.last_success or not pool.start:
+        return
+    try:
+        async with httpx.AsyncClient(headers={"User-Agent": fields.USER_AGENT}) as client:
+            await asyncio.wait_for(f.poll_once(client), timeout=8)
+    except (asyncio.TimeoutError, httpx.HTTPError):
+        pass
 bus_feed = buses.BusFeed(active=lambda: not feed.idle)
 
 
@@ -400,7 +438,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 class TrafficResponse(BaseModel):
-    source: Literal["opensky", "adsblol", "demo"]
+    source: Literal["opensky", "adsblol", "adsbfi", "airplaneslive", "demo", "none"]
     requested_mode: Literal["live", "demo"]
     fallback_reason: str | None = None
     server_time: float
@@ -435,7 +473,9 @@ async def airport_map(request: Request, ap: str = Query(..., min_length=4, max_l
 
 
 @app.get("/api/traffic", response_model=TrafficResponse)
-async def traffic(mode: Literal["live", "demo"] = Query("live")):
+async def traffic(mode: Literal["live", "demo"] = Query("live"), ap: str | None = Query(None, min_length=4, max_length=4)):
+    if icao := _other(ap):
+        return await _field_traffic(icao)
     was_idle = feed.idle
     feed.last_client_seen = time.time()
     if was_idle and mode == "live":
@@ -471,6 +511,18 @@ async def traffic(mode: Literal["live", "demo"] = Query("live")):
     )
 
 
+async def _field_traffic(icao: str) -> TrafficResponse:
+    """Live traffic at another airport (no demo there: the simulator flies BLR's runways)."""
+    f = _field(icao)
+    await _first_poll(f)
+    aircraft = f.tracker.snapshot() if f.available else []
+    reason = None if f.available else (f.last_error or "Waiting for the first answer from the flight feed")
+    return TrafficResponse(
+        source=f.source if f.available and f.source else "none", requested_mode="live", fallback_reason=reason,
+        server_time=time.time(), poll_interval_s=fields.FIELD_POLL_S, count=len(aircraft),
+        flow=runway_flow(aircraft, f.site), airport=airports.public(icao), live_status=f.status(), aircraft=aircraft)
+
+
 _kick_lock = asyncio.Lock()
 _background: set[asyncio.Task] = set()
 
@@ -490,13 +542,19 @@ async def _kick():
 
 
 @app.get("/api/route")
-async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Literal["live", "demo"] = Query("live")):
+async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Literal["live", "demo"] = Query("live"),
+                ap: str | None = Query(None, min_length=4, max_length=4)):
     """Origin / destination for one callsign that is currently on the radar."""
     cs = callsign.strip().upper()
     if not routes.CALLSIGN_RE.match(cs):
         return JSONResponse({"detail": "Invalid callsign"}, status_code=400)
-    live = mode == "live" and feed.available
-    planes = feed.tracker.snapshot() if live else demo.snapshot()
+    other = _other(ap)
+    home = other or HOME_ICAO
+    if other:
+        live, planes = True, _field(other).tracker.snapshot()
+    else:
+        live = mode == "live" and feed.available
+        planes = feed.tracker.snapshot() if live else demo.snapshot()
     ac = next((a for a in planes if (a.get("callsign") or "").strip().upper() == cs), None)
     out = {"callsign": cs, "found": False, "origin": None, "destination": None, "via": [], "plausible": None,
            "source": None if live else "demo", "error": None}
@@ -507,22 +565,22 @@ async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Li
         r, out["error"] = await routes.cache.lookup(cs)
         if r:
             out["source"] = r["source"]
-            r = routes.pick_leg(r, ac.get("category"))
+            r = routes.pick_leg(r, ac.get("category"), home)
     else:
         r = demo.route(cs)
     if r:
-        out.update(found=True, **r, plausible=routes.plausible(r, ac.get("category")))
+        out.update(found=True, **r, plausible=routes.plausible(r, ac.get("category"), home))
     return out
 
 
-def _place_of(live: bool):
+def _place_of(live: bool, home: str = HOME_ICAO):
     """Board city for a callsign: from routes already cached (live) or the demo's table; never a new lookup."""
     def place(cs: str, category: str) -> str | None:
         if live:
             ok, r, _ = routes.cache.cached(cs)
             if not ok or not r:
                 return None
-            leg = routes.pick_leg(r, category)
+            leg = routes.pick_leg(r, category, home)
         else:
             leg = demo.route(cs)
             if not leg:
@@ -533,8 +591,13 @@ def _place_of(live: bool):
 
 
 @app.get("/api/stats")
-async def airport_stats_api(mode: Literal["live", "demo"] = Query("live")):
+async def airport_stats_api(mode: Literal["live", "demo"] = Query("live"),
+                            ap: str | None = Query(None, min_length=4, max_length=4)):
     now = time.time()
+    if icao := _other(ap):
+        f = _field(icao)
+        return stats.summary(f.stats.events, f.tracker.snapshot() if f.available else [], now,
+                             f.stats.flights_seen(now), _place_of(True, icao), f.site) | {"source": f.source or "none"}
     if mode == "live" and feed.available:
         return stats.summary(airport_stats.events, feed.tracker.snapshot(), now, airport_stats.flights_seen(now),
                              _place_of(True)) | {"source": feed.source}
@@ -544,7 +607,16 @@ async def airport_stats_api(mode: Literal["live", "demo"] = Query("live")):
 
 @app.get("/api/weather")
 async def weather_api(mode: Literal["live", "demo"] = Query("live"),
-                      wx: str | None = Query(None, max_length=40)):
+                      wx: str | None = Query(None, max_length=40), ap: str | None = Query(None, min_length=4, max_length=4)):
+    if icao := _other(ap):
+        f = _field(icao)
+        if not f.wx.metar and not f.wx.meteo and pool.start:
+            try:
+                async with httpx.AsyncClient(headers={"User-Agent": fields.USER_AGENT}) as client:
+                    await asyncio.wait_for(f.wx.refresh(client, force=True), timeout=8)
+            except (asyncio.TimeoutError, httpx.HTTPError):
+                pass
+        return weather.respond(f.wx.current(), wx)
     if mode == "demo":
         return weather.respond({}, wx, demo=True)
     if not wx_feed.metar and not wx_feed.meteo and os.getenv("DISABLE_POLLER") != "1":
@@ -569,7 +641,7 @@ async def buses_api(all: bool = Query(False)):
 
 @app.get("/healthz")
 async def healthz():
-    return JSONResponse({"ok": True, "live_available": feed.available, **feed.status()})
+    return JSONResponse({"ok": True, "live_available": feed.available, **feed.status(), "fields": pool.status()})
 
 
 # Static frontend last, so /api/* and /healthz win.

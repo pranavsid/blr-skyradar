@@ -19,10 +19,12 @@ from .geo import AP
 log = logging.getLogger("blr-radar.weather")
 
 STATION = AP.weather["metar_station"]
-METAR_URL = f"https://aviationweather.gov/api/data/metar?ids={STATION}&format=raw"
-METEO_URL = (f"https://api.open-meteo.com/v1/forecast?latitude={AP.weather['lat']}&longitude={AP.weather['lon']}"
+METAR_BASE = "https://aviationweather.gov/api/data/metar?ids={}&format=raw"
+METEO_BASE = ("https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}"
              "&current=temperature_2m,precipitation,rain,cloud_cover,wind_speed_10m,wind_direction_10m"
              "&wind_speed_unit=kn")
+METAR_URL = METAR_BASE.format(STATION)  # the home airport's (kept for code that only runs there)
+METEO_URL = METEO_BASE.format(AP.weather["lat"], AP.weather["lon"])
 METAR_EVERY_S = 600
 METEO_EVERY_S = 900
 RETRY_S = 120  # after a failed fetch
@@ -198,9 +200,9 @@ def weather_line(w: dict) -> str | None:
     return ", ".join(p for p in parts if p) + "."
 
 
-def merge(metar: dict | None, meteo: dict | None) -> dict:
+def merge(metar: dict | None, meteo: dict | None, station: str = STATION) -> dict:
     """The /api/weather answer: the METAR, with Open-Meteo filling what it leaves out."""
-    m = dict(metar) if metar else {"raw": None, "station": STATION, "time": None, "temp": None, "dew": None,
+    m = dict(metar) if metar else {"raw": None, "station": station, "time": None, "temp": None, "dew": None,
                                     "wind": {"dir": None, "kt": None, "gust": None}, "vis_m": None, "wx": [],
                                     "cloud": [], "cover": None, "cavok": False, "qnh": None}
     m["wind"] = dict(m["wind"])
@@ -247,8 +249,13 @@ DEMO = {"raw": f"METAR {STATION} 000000Z 08008KT 9999 FEW030 SCT100 26/14 Q1016 
 
 
 class WeatherFeed:
-    def __init__(self, active=lambda: True):
+    def __init__(self, active=lambda: True, ap=None):
+        """Weather at `ap` (an airport.Airport; default the home airport), polled while `active()`."""
         self.active = active
+        w = (ap or AP).weather
+        self.station = w["metar_station"]
+        self.metar_url = METAR_BASE.format(self.station)
+        self.meteo_url = METEO_BASE.format(w["lat"], w["lon"])
         self.metar: dict | None = None
         self.meteo: dict | None = None
         self.metar_at = self.meteo_at = 0.0  # last success
@@ -274,11 +281,11 @@ class WeatherFeed:
     async def _fetch_metar(self, client: httpx.AsyncClient, now: float):
         self.metar_try = now
         try:
-            r = await client.get(METAR_URL, timeout=TIMEOUT)
+            r = await client.get(self.metar_url, timeout=TIMEOUT)
             r.raise_for_status()
-            line = next((ln for ln in r.text.splitlines() if STATION in ln), "")
+            line = next((ln for ln in r.text.splitlines() if self.station in ln), "")
             if not line:
-                raise ValueError(f"no {STATION} report")
+                raise ValueError(f"no {self.station} report")
             self.metar = parse_metar(line)
             self.metar_at, self.metar_error = time.time(), None
         except (httpx.HTTPError, ValueError) as e:
@@ -289,7 +296,7 @@ class WeatherFeed:
     async def _fetch_meteo(self, client: httpx.AsyncClient, now: float):
         self.meteo_try = now
         try:
-            r = await client.get(METEO_URL, timeout=TIMEOUT)
+            r = await client.get(self.meteo_url, timeout=TIMEOUT)
             r.raise_for_status()
             self.meteo = parse_meteo(r.json())
             if not self.meteo:
@@ -302,7 +309,7 @@ class WeatherFeed:
 
     def current(self) -> dict:
         now = time.time()
-        w = merge(self.metar, self.meteo)
+        w = merge(self.metar, self.meteo, self.station)
         w["sources"] = {
             "metar": {"ok": bool(self.metar) and now - self.metar_at < 2 * METAR_EVERY_S + 60,
                       "age_s": round(now - self.metar_at) if self.metar_at else None, "error": self.metar_error},

@@ -109,16 +109,16 @@ def parse_vrs(payload: dict) -> dict | None:
     return {"stops": stops} if len(stops) >= 2 else None
 
 
-def pick_leg(route: dict, category: str | None) -> dict:
+def pick_leg(route: dict, category: str | None, home: str = HOME) -> dict:
     """{"stops"} -> the leg the radar is watching: {"origin", "destination", "via"}.
 
-    An arrival flies the leg that ends at BLR, a departure the one that starts there. A route
-    that does not touch BLR keeps its first and last stop (and fails `plausible` for BLR traffic).
+    An arrival flies the leg that ends at `home` (the radar's airport), a departure the one that starts there.
+    A route that does not touch it keeps its first and last stop (and fails `plausible` for its traffic).
     """
     stops = route["stops"]
     codes = [s["icao"] for s in stops]
-    if HOME in codes:
-        i = codes.index(HOME)
+    if home in codes:
+        i = codes.index(home)
         if category == "departure" and i < len(stops) - 1 or (category != "arrival" and i == 0):
             o, d = i, i + 1
         elif i > 0:
@@ -131,13 +131,13 @@ def pick_leg(route: dict, category: str | None) -> dict:
             "via": [s["iata"] or s["icao"] for s in stops[o + 1:d]]}
 
 
-def plausible(route: dict, category: str | None) -> bool | None:
+def plausible(route: dict, category: str | None, home: str = HOME) -> bool | None:
     """Does the database route agree with what the radar sees? None = cannot tell."""
     o, d = route["origin"]["icao"], route["destination"]["icao"]
     if category == "arrival":
-        return d == HOME
+        return d == home
     if category == "departure":
-        return o == HOME
+        return o == home
     return None
 
 

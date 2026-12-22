@@ -37,7 +37,7 @@
   // ------------------------------------------------------------------ state
   const params = new URLSearchParams(location.search);
   const state = {
-    mode: params.get('mode') === 'demo' ? 'demo' : 'live',
+    mode: params.get('mode') === 'demo' && window.AIRPORT.home ? 'demo' : 'live', // the demo flies the home airport only
     filter: 'all',
     planes: new Map(),      // icao24 -> plane record
     selected: null,
@@ -213,7 +213,8 @@
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const r = await fetch(`/api/traffic?mode=${state.mode}`, {signal: ctrl.signal, cache: 'no-store'});
+      const r = await fetch(`/api/traffic?mode=${state.mode}&ap=${AP.icao}`, {signal: ctrl.signal, cache: 'no-store'});
+      if (r.status === 503) { showBusy(await r.json().catch(() => ({}))); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const resp = await r.json();
       if (resp.requested_mode !== state.mode) return; // user switched mode while this was in flight
@@ -230,11 +231,12 @@
       clearTimeout(timer);
     }
   }
-  /** An airport this server does not watch is a map preview: no traffic is asked for, so no feed quota is spent. */
-  function showPreview() {
-    setSource('', `Map preview of ${AP.iata} · live traffic, weather and stats are not on for this airport yet`);
+  /** The server already runs as many live airports as it allows: keep the map, say so, and keep asking. */
+  function showBusy(body) {
+    const d = body.detail || {};
+    setSource('err', `Busy · ${(d.live || []).length} airports live right now · retrying`);
     const banner = $('fallbackBanner');
-    banner.textContent = `Map preview: ${AP.name}. Live aircraft, weather and stats are not on for this airport yet.`;
+    banner.textContent = d.message || 'Too many airports are live right now. Trying again shortly.';
     banner.classList.remove('hidden');
   }
   let pollTimer = null;
@@ -263,10 +265,13 @@
     $('modeLabelLive').classList.toggle('on', state.mode === 'live');
     $('modeLabelDemo').classList.toggle('on', state.mode === 'demo');
     const ls = resp.live_status || {};
-    const live = resp.source === 'opensky' || resp.source === 'adsblol';
-    if (live) {
+    const live = !['demo', 'none'].includes(resp.source);
+    if (resp.source === 'none') {
+      setSource('', `Connecting to live ADS-B for ${AP.iata}…`);
+    } else if (live) {
       const primaryOk = ls.last_success_age_s != null && ls.last_success_age_s < 75;
-      const names = primaryOk ? [resp.source === 'opensky' ? 'OpenSky' : 'ADSB.lol'] : [];
+      // at the home airport the primary feed is reported apart; elsewhere every feed is in extra_sources
+      const names = primaryOk && AP.home ? [resp.source === 'opensky' ? 'OpenSky' : 'ADSB.lol'] : [];
       for (const ex of Object.values(ls.extra_sources || {})) if (ex.ok) names.push(ex.label);
       const credits = primaryOk && ls.rate_limit_remaining ? ` · ${ls.rate_limit_remaining} requests left today` : '';
       setSource('live', `Live ADS-B: ${names.join(' + ') || 'connecting'} · updated ${new Date().toLocaleTimeString()}${credits}`);
@@ -277,8 +282,11 @@
     if (resp.requested_mode === 'live' && resp.source === 'demo') {
       banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until live data returns.`;
       banner.classList.remove('hidden');
+    } else if (resp.source === 'none') {
+      banner.textContent = `No live data for ${AP.iata} yet: ${resp.fallback_reason || 'waiting for the flight feed'}.`;
+      banner.classList.remove('hidden');
     } else if (live && resp.count === 0) {
-      banner.textContent = `The live feed reports no aircraft in the ${AP.iata} box right now. Switch to Demo to see simulated traffic.`;
+      banner.textContent = `The live feed reports no aircraft in the ${AP.iata} box right now.${AP.home ? ' Switch to Demo to see simulated traffic.' : ''}`;
       banner.classList.remove('hidden');
     } else {
       banner.classList.add('hidden');
@@ -334,7 +342,7 @@
     if (r && (r.pending || (r.data && (r.data.found || !r.data.error)) || Date.now() - r.t < ROUTE_RETRY_MS)) return r;
     const entry = {t: Date.now(), pending: true, data: r ? r.data : null};
     state.routes.set(key, entry);
-    fetch(`/api/route?callsign=${encodeURIComponent(cs)}&mode=${routeMode()}`)
+    fetch(`/api/route?callsign=${encodeURIComponent(cs)}&mode=${routeMode()}&ap=${AP.icao}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => { entry.data = data; })
       .catch(() => { entry.data = {found: false, error: 'Route lookup failed'}; })
@@ -858,7 +866,7 @@
     history.replaceState(null, '', u);
     state.planes.clear();
     deselect();
-    if (!AP.watched) return; // a map preview has no traffic, demo or live
+    if (!AP.home) return; // the demo flies the home airport only
     setSource('', state.mode === 'demo' ? 'Starting demo simulation…' : 'Connecting to live ADS-B…');
     schedulePolling();
   });
@@ -902,8 +910,7 @@
     clouds.enabled = state.clouds;
     $('toggleClouds').textContent = `Clouds: ${state.clouds ? 'on' : 'off'}`;
     applyPalette(true, false); // the map was created with this style already
-    if (AP.watched) schedulePolling();
-    else showPreview();
+    schedulePolling();
     requestAnimationFrame(frame);
   });
   setTimeout(() => $('loading').classList.add('hidden'), 8000);
