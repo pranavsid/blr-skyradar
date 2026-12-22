@@ -126,7 +126,12 @@ h1 { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: .1px; }
 @media (max-width: 720px) {
   #hud { left: 8px; right: 8px; top: 8px; width: auto; padding: 10px 12px; }
   .stat-value { font-size: 18px; }
-  #legend { display: none; }
+  /* phones: no altitude key, but keep the view buttons (reset, labels, clouds, light) as one row */
+  #legend { left: 8px; right: 56px; bottom: 24px; min-width: 0; padding: 6px; }
+  #legend .legend-title, #legend .legend-row { display: none; }
+  #legend .legend-actions { margin-top: 0; max-width: none; gap: 4px; }
+  #legend .ghost { padding: 6px 8px; font-size: 12px; }
+  body:has(#card:not(.hidden)) #legend { display: none; } /* the flight card takes the bottom of the screen */
   #card { left: 8px; right: 8px; top: auto; bottom: 22px; width: auto; }
   .sub { display: none; }
 }
