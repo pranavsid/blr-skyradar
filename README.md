@@ -41,7 +41,7 @@ a single Web Service.
   runway edge, threshold, end and approach lights switch on (with a running strobe on the
   approach), taxiway lights appear when zoomed in, and the aircraft nav lights, beacon and
   strobes glow. The "Light" button cycles auto / day / dusk / night (`?tod=night` forces one);
-  the "Clouds" button or `?clouds=off` hides the cloud ring.
+  the cloud ring is off by default; the "Clouds" button or `?clouds=on` shows it.
 - **3D aircraft**: built in the browser by [Tiny BLR](https://github.com/notacp/tiny-blr)'s
   aircraft builder (`static/tinyblr/`, vendored unmodified): 23 airframes traced from the
   manufacturers' airport-planning drawings, each in its airline's paint (IndiGo, Air India, Akasa,

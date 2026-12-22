@@ -35,7 +35,7 @@ const INK_STRENGTH = 0.55
 const OUTLINE_DARKEN = 0.45
 const INK = '#2a303a'
 const NIGHT_TINT = [10 / 255, 17 / 255, 40 / 255]
-const NIGHT_STRENGTH = 0.72 * 0.86
+const NIGHT_STRENGTH = 0.72 * 0.6  // lighter than Tiny BLR's 0.86, so aircraft stay easy to pick out at night
 /** How much of the night tint the apron floodlights take off an aircraft standing in their light. */
 const LAMP_LIFT = 0.45
 /** Outline width in CSS pixels. Tiny BLR's is 0.67 at its fixed 45° view; a little more here, where planes are small. */
