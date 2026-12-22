@@ -39,14 +39,15 @@
       lights: true, ambient: 2.1, sun: 2.2, sunColor: [255, 196, 150], fill: 1.3, fillColor: [170, 180, 255],
     },
     night: {
-      land: '#4d4641', grass: '#424839', wood: '#394031', resid: '#4a433e', water: '#203747', waterLine: '#1d3241',
-      road: '#6c6159', roadMajor: '#7c6f63', casing: '#3a332f', rail: '#5b524b', building: '#5c5753', label: '#cfc6bc', halo: '#2b2622',
-      apron: '#5f544c', taxiway: '#33363f', taxiLine: '#a8842f', runway: '#2b2d34', mark: '#c9c9c9',
-      terminal: '#77737a', airBuilding: '#615c5b', jet: '#5f636b', tower: '#807b80',
-      ils: [148, 163, 184, 70], ilsActive: [125, 211, 252, 210], ring: [255, 255, 255, 28], rwyLabel: [226, 226, 230, 200],
-      cloud: '#525a6b', cloudShade: '#3c4352', cloudAlpha: 0.92,
-      planeLabel: [236, 240, 246, 255], planeHalo: [16, 18, 26, 230],
-      lights: true, ambient: 1.6, sun: 1.2, sunColor: [190, 205, 255], fill: 1.0, fillColor: [150, 165, 230],
+      // lifted for legibility: the field reads clearly at night, with runways dark against a lighter apron
+      land: '#5e5852', grass: '#525a47', wood: '#46503c', resid: '#5b544e', water: '#2a4659', waterLine: '#26404f',
+      road: '#857a70', roadMajor: '#978a7c', casing: '#463e39', rail: '#6d645c', building: '#716b66', label: '#e6ded4', halo: '#2b2622',
+      apron: '#786d64', taxiway: '#474b56', taxiLine: '#e0b54a', runway: '#30333b', mark: '#f0f0f0',
+      terminal: '#9a96a0', airBuilding: '#7a7573', jet: '#7d818a', tower: '#a09aa0',
+      ils: [170, 185, 205, 95], ilsActive: [125, 211, 252, 235], ring: [255, 255, 255, 40], rwyLabel: [245, 245, 248, 235],
+      cloud: '#5d6577', cloudShade: '#454c5c', cloudAlpha: 0.9,
+      planeLabel: [248, 250, 252, 255], planeHalo: [16, 18, 26, 235],
+      lights: true, ambient: 2.0, sun: 1.6, sunColor: [200, 212, 255], fill: 1.3, fillColor: [160, 175, 235],
     },
   };
 

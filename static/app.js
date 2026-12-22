@@ -57,7 +57,7 @@
     pendingFly: false,
     hover: null,
     tod: ['day', 'dusk', 'night'].includes(params.get('tod')) ? params.get('tod') : 'auto', // lighting override
-    clouds: params.get('clouds') !== 'off',
+    clouds: params.get('clouds') === 'on', // off unless asked for (?clouds=on or the Clouds button)
   };
   const palName = () => (state.tod === 'auto' ? Scene.timeOfDay() : state.tod);
   let PAL = Scene.PALETTES[palName()];

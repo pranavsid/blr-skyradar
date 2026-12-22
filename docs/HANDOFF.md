@@ -40,7 +40,7 @@ keepwarm/  Cloudflare cron Worker that pings /healthz every 10 min so Render nev
 docs/      this file, PLAN-airport-search.md
 ```
 Endpoints: `/api/traffic` (aircraft, ~30 s fresh), `/api/route`, `/api/stats`, `/api/weather`, `/api/buses`, `/healthz`.
-URL switches for testing: `?mode=demo` (simulated traffic, no network), `?tod=day|dusk|night`, `?clouds=off`,
+URL switches for testing: `?mode=demo` (simulated traffic, no network), `?tod=day|dusk|night`, `?clouds=on`,
 `?wx=FG` (force weather), `?models=fr24` (old models). Debug hook in the browser: `window.__radar`
 (`.state.planes`, `.state.drawn`, `.map`).
 
