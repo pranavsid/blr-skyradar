@@ -32,6 +32,13 @@
       </button>
     </header>
 
+    <div class="p-search" role="search">
+      <input type="search" id="apSearch" placeholder="Search airport: city, name or code (BOM, Delhi, VOMM)"
+             autocomplete="off" spellcheck="false" aria-label="Search airports" role="combobox"
+             aria-autocomplete="list" aria-expanded="false" aria-controls="apResults" />
+      <ul id="apResults" class="ap-results hidden" role="listbox" aria-label="Airports"></ul>
+    </div>
+
     <div class="p-body" id="pBody">
       <p class="p-line" id="pLiveLine">Connecting…</p>
       <p class="p-line p-wx" id="pWxLine">&nbsp;</p>
@@ -172,5 +179,6 @@
   <div id="loading" class="glass">Loading 3D aircraft…</div>
 
   <script src="/boot.js"></script>
+  <script src="/search.js"></script>
 </body>
 </html>

@@ -459,6 +459,12 @@ async def airport_record(ap: str | None = Query(None, min_length=4, max_length=4
         raise HTTPException(404, f"No airport record for {ap}. Available: {', '.join(airports.ids())}")
 
 
+@app.get("/api/airports")
+async def airport_index():
+    """Every airport that can be opened, for the search box. Changes only when airports are built."""
+    return JSONResponse({"airports": airports.index()}, headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.get("/api/airport/map")
 async def airport_map(request: Request, ap: str = Query(..., min_length=4, max_length=4)):
     """The airport's map (OSM geometry and roads), sent gzipped as stored; it changes only when rebuilt."""

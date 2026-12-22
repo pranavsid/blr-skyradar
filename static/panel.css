@@ -100,3 +100,24 @@
   .p-body { padding: 0 12px 4px; }
 
 }
+
+/* Airport search (static/search.js) */
+.p-search { position: relative; padding: 0 14px 8px; }
+.p-search input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--soft); color: var(--text); outline: none;
+}
+.p-search input:focus { border-color: var(--accent); background: var(--bg); }
+.ap-results {
+  position: absolute; left: 14px; right: 14px; top: 100%; margin: -4px 0 0; padding: 4px; list-style: none; z-index: 20;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .14); max-height: 320px; overflow-y: auto;
+}
+.ap-results li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.ap-results li[aria-selected="true"], .ap-results li:hover { background: var(--soft); }
+.ap-results .code { font-weight: 700; min-width: 34px; font-variant-numeric: tabular-nums; }
+.ap-results .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-results .what small { color: var(--muted); }
+.ap-results .tag { font-size: 10px; color: var(--muted); }
+.ap-results .empty { color: var(--muted); cursor: default; }
+#hud.collapsed .p-search { display: none; }
