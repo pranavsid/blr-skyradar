@@ -480,3 +480,45 @@ def test_padded_callsign_is_cleaned_and_empty_keeps_last():
     s = list(STATE); s[0] = "800abc"; s[1] = "@@@@@@@@"; s[3] = s[4] = t0 + 5
     tr.ingest([s], now=t0 + 5)
     assert {a["icao24"]: a["callsign"] for a in tr.snapshot()}["800abc"] == "800ABC"  # the hex stands in
+
+
+# ---------- ground track: feeds send none, or a stale one ----------
+def _ground(icao, e, n, t, vel, trk):
+    s = ground_state(icao, e, n, t, vel=vel)
+    s[10] = trk
+    return s
+
+
+def test_takeoff_roll_without_track_follows_the_runway():
+    """Taxied north onto the runway, then rolled east with no track in the reports: drawn heading east."""
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    tr.ingest([_ground("ccc003", 0, -300, t0, 8.0, 0.0)], now=t0)  # taxiing north on a link taxiway
+    tr.ingest([_ground("ccc003", 0, -200, t0 + 12, 8.0, 0.0)], now=t0 + 12)
+    for i, t in enumerate((20, 26, 32)):  # lined up, rolling east, the feed sends no track
+        tr.ingest([_ground("ccc003", 100 + 250 * i, 0, t0 + t, 30.0 + 15 * i, None)], now=t0 + t)
+    assert 85 < tr.aircraft["ccc003"].track < 95
+
+
+def test_stale_ground_track_is_replaced_by_the_direction_moved():
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    tr.ingest([_ground("ddd004", 1000, 0, t0, 40.0, 90.0)], now=t0)
+    tr.ingest([_ground("ddd004", 1300, 0, t0 + 6, 50.0, 2.0)], now=t0 + 6)  # still says the taxi heading
+    assert 85 < tr.aircraft["ddd004"].track < 95
+    tr.ingest([_ground("ddd004", 1310, 0, t0 + 7, 50.0, 100.0)], now=t0 + 7)  # moved too little to judge
+    assert tr.aircraft["ddd004"].track == 100.0
+
+
+def test_airborne_track_from_the_feed_is_kept():
+    tr = Tracker(stand_list=STANDS)
+    t0 = 1_700_000_000.0
+    a = _ground("eee005", 0, 0, t0, 80.0, 90.0)
+    a[8], a[7] = False, 1200.0
+    b = list(a)
+    b[3] = b[4] = t0 + 10
+    b[5], b[6] = from_enu(500, 400)
+    b[10] = 60.0  # crabbing in wind: the track it reports beats the line between two reports
+    tr.ingest([a], now=t0)
+    tr.ingest([b], now=t0 + 10)
+    assert tr.aircraft["eee005"].track == 60.0
