@@ -209,11 +209,19 @@
     if (state.selected && !state.planes.has(state.selected)) deselect();
   }
 
+  // A random id for this tab, so the server can count open tabs (backend/viewers.py). Kept per tab only.
+  const TAB_ID = (() => {
+    try {
+      let id = sessionStorage.getItem('radar.tab');
+      if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); sessionStorage.setItem('radar.tab', id); }
+      return id;
+    } catch (e) { return Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+  })();
   async function poll() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const r = await fetch(`/api/traffic?mode=${state.mode}&ap=${AP.icao}`, {signal: ctrl.signal, cache: 'no-store'});
+      const r = await fetch(`/api/traffic?mode=${state.mode}&ap=${AP.icao}&v=${TAB_ID}`, {signal: ctrl.signal, cache: 'no-store'});
       if (r.status === 503) { showBusy(await r.json().catch(() => ({}))); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const resp = await r.json();

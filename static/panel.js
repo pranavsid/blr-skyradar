@@ -75,6 +75,15 @@
     const err = $('sourceDot')?.classList.contains('err');
     $('pLive').className = `p-live${err ? ' err' : demo ? ' demo' : ''}`;
     $('pLiveText').textContent = `${demo ? 'Demo' : 'Live'} · ${resp.count}`;
+    const vw = resp.viewers || {};
+    const el = $('pViewers');
+    if (el && vw.here) {
+      const site = vw.site > vw.here ? ` · ${vw.site} on site` : '';
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>${vw.here}`;
+      el.setAttribute('aria-label', `${vw.here} watching${site}`);
+      el.title = `${vw.here} open tab${vw.here === 1 ? '' : 's'} on this airport${site ? `, ${vw.site} on the whole site` : ''} (last 45 s)`;
+      el.classList.remove('hidden');
+    } else if (el) el.classList.add('hidden');
     $('pLiveLine').textContent = liveLine(resp, state.stats);
   }
 

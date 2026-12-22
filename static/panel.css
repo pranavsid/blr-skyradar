@@ -121,3 +121,6 @@
 .ap-results .tag { font-size: 10px; color: var(--muted); }
 .ap-results .empty { color: var(--muted); cursor: default; }
 #hud.collapsed .p-search { display: none; }
+.p-viewers { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 11px; font-weight: 600; color: var(--muted);
+  font-variant-numeric: tabular-nums; cursor: default; }
+.p-viewers svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
