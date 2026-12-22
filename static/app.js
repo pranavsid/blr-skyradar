@@ -209,11 +209,19 @@
     if (state.selected && !state.planes.has(state.selected)) deselect();
   }
 
+  // A random id for this tab, so the server can count open tabs (backend/viewers.py). Kept per tab only.
+  const TAB_ID = (() => {
+    try {
+      let id = sessionStorage.getItem('radar.tab');
+      if (!id) { id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); sessionStorage.setItem('radar.tab', id); }
+      return id;
+    } catch (e) { return Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+  })();
   async function poll() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const r = await fetch(`/api/traffic?mode=${state.mode}&ap=${AP.icao}`, {signal: ctrl.signal, cache: 'no-store'});
+      const r = await fetch(`/api/traffic?mode=${state.mode}&ap=${AP.icao}&v=${TAB_ID}`, {signal: ctrl.signal, cache: 'no-store'});
       if (r.status === 503) { showBusy(await r.json().catch(() => ({}))); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const resp = await r.json();
@@ -440,7 +448,7 @@
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
-    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a> · Aircraft: <a href="https://github.com/notacp/tiny-blr" target="_blank" rel="noopener">Tiny BLR</a> (GPL-2.0+), <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
+    customAttribution: 'Airport: © OpenStreetMap (ODbL) · ADS-B: <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>, <a href="https://www.adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL), <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> · Routes: <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">VRS standing data</a>, <a href="https://airlabs.co" target="_blank" rel="noopener">AirLabs</a> · Aircraft: <a href="https://github.com/notacp/tiny-blr" target="_blank" rel="noopener">Tiny BLR</a> (GPL-2.0+), <a href="https://github.com/Flightradar24/fr24-3d-models" target="_blank" rel="noopener">Flightradar24</a> (GPL-2.0)',
   }));
 
   const SUN_DIR = [-0.4, -0.6, -1]; // east, north, up: also casts the plane shadows

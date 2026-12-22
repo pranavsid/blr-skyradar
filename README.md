@@ -100,6 +100,10 @@ airports run at once; past that the page says the server is busy. ADSB.lol stays
 airports use it only when adsb.fi fails, at most `FIELD_ADSBLOL_PER_DAY` (200) calls a day. `AIRPLANESLIVE_KEY`
 adds airplanes.live. The demo and BMTC buses stay at the home airport (VOBL).
 
+`AIRLABS_KEY` (free plan, 1,000 calls a month) tops up thin airports: when adsb.fi shows fewer than 5 aircraft
+at a watched airport, it asks AirLabs at most every 90 s, and all airports together at most `AIRLABS_PER_DAY`
+(30) times a day. Each answer also gives every flight's route, used by the route strip.
+
 ## Project layout
 
 ```
