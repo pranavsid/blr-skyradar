@@ -109,3 +109,10 @@ def test_every_built_airport_loads(icao):
     assert rec["home"] == (icao == airport.active().icao)
     m = airport.map_data(icao)
     assert m["grade"] in ("full", "basic", "minimal") and m["airport"]["runways"] and m["airport"]["terminals"]
+
+
+def test_airport_index_for_search():
+    rows = TestClient(app).get("/api/airports").json()["airports"]
+    assert rows[0]["icao"] == "VOBL" and rows[0]["home"] and sum(r["home"] for r in rows) == 1
+    by = {r["icao"]: r for r in rows}
+    assert by["VABB"]["iata"] == "BOM" and by["VIDP"]["city"] and len(rows) == len(airport.ids())

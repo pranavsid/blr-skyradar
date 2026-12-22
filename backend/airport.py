@@ -171,6 +171,22 @@ def map_data(icao: str) -> dict:
     return json.loads(gzip.decompress(map_gz(icao)))
 
 
+@lru_cache(maxsize=1)
+def index() -> list[dict]:
+    """Every airport with a record and a map, for the search box: codes, names, place. Home airport first."""
+    home = active().icao
+    out = []
+    for i in ids():
+        a = get(i)
+        if not map_path(i).is_file():
+            continue
+        out.append({"icao": a.icao, "iata": a.raw.get("iata") or a.icao, "name": a.raw.get("name", ""),
+                    "short_name": a.raw.get("short_name", ""), "city": a.raw.get("city", ""),
+                    "country": a.raw.get("country", ""), "home": a.icao == home})
+    out.sort(key=lambda r: (not r["home"], r["city"], r["icao"]))
+    return out
+
+
 def public(icao: str | None = None) -> dict:
     """The /api/airport answer: the record plus what the backend works out from it."""
     ap = get(icao) if icao else active()
