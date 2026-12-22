@@ -68,6 +68,7 @@ class Aircraft:
     icao24: str
     callsign: str = ""
     origin_country: str = ""
+    source: str = ""  # the feed of the latest position ("airlabs" for the slow top-up feed)
     lon: float = 0.0
     lat: float = 0.0
     alt_m: float = FIELD_ELEV_M  # geometric MSL (falls back to baro)
@@ -201,6 +202,7 @@ class Aircraft:
 class Tracker:
     def __init__(self, parked_file: str | pathlib.Path | None = None, stand_list: list | None = None, site=None):
         self.site = site or HOME  # the airport this tracker follows (geo.Site)
+        self.stale_s = STALE_POSITION_S  # positions older than this are hidden (longer where a slow feed tops up)
         self.aircraft: dict[str, Aircraft] = {}
         self.parked: dict[str, Aircraft] = {}  # icao24 -> aircraft left on a stand, not heard since
         self.stands = stands.load(site=self.site) if stand_list is None else stand_list
@@ -254,7 +256,7 @@ class Tracker:
     def park_silent(self, now: float):
         """Puts aircraft that fell silent on the airfield, or just after landing, on a stand."""
         for k, a in list(self.aircraft.items()):
-            if now - a.time_position <= STALE_POSITION_S or not a.trail:
+            if now - a.time_position <= self.stale_s or not a.trail:
                 continue
             if now - a.last_seen > PRUNE_AFTER_S:
                 continue  # long gone (the poller was paused): prune drops it, it is not parked now
@@ -317,7 +319,7 @@ class Tracker:
         except OSError as e:
             log.warning("could not write %s: %s", self.parked_file, e)
 
-    def ingest(self, states: list[list], now: float | None = None):
+    def ingest(self, states: list[list], now: float | None = None, source: str = ""):
         now = now or time.time()
         for s in states or []:
             if s[I_LON] is None or s[I_LAT] is None:
@@ -371,6 +373,7 @@ class Tracker:
             ac.squawk = s[I_SQK]
             ac.time_position = tpos
             ac.last_seen = now
+            ac.source = source
             extra = s[18] if len(s) > 18 and isinstance(s[18], dict) else {}
             ac.typecode = extra.get("type") or ac.typecode
             ac.registration = extra.get("reg") or ac.registration
@@ -408,7 +411,7 @@ class Tracker:
         now = now or time.time()
         out = []
         for a in self.aircraft.values():
-            if now - a.time_position > STALE_POSITION_S:
+            if now - a.time_position > self.stale_s:
                 continue
             d = a.to_dict()
             s = a.stand and self.by_ref.get(a.stand)

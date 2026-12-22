@@ -32,13 +32,15 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import adsblol, buses, demo, fields, routes, stats, viewers, weather
+from . import adsblol, airlabs, buses, demo, fields, routes, stats, viewers, weather
 from . import airport as airports
 from .geo import BBOX
 from .tracker import Tracker, runway_flow
 
 log = logging.getLogger("blr-radar")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+# httpx logs every request URL at INFO; AirLabs takes its key in the URL, so keep those lines out of the logs
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 OPENSKY_URL = "https://opensky-network.org/api/states/all"
 TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
@@ -384,7 +386,7 @@ wx_feed = weather.WeatherFeed(active=lambda: not feed.idle)
 HOME_ICAO = airports.active().icao
 watching = viewers.Viewers()  # open tabs per airport, from the `v=` id each page polls with
 pool = fields.Pool(start=os.getenv("DISABLE_POLLER") != "1", adsblol_key=ADSBLOL_API_KEY,
-                   airplaneslive_key=AIRPLANESLIVE_KEY)
+                   airplaneslive_key=AIRPLANESLIVE_KEY, airlabs_key=airlabs.AIRLABS_KEY)
 
 
 def _other(ap: str | None) -> str | None:
@@ -439,7 +441,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 class TrafficResponse(BaseModel):
-    source: Literal["opensky", "adsblol", "adsbfi", "airplaneslive", "demo", "none"]
+    source: Literal["opensky", "adsblol", "adsbfi", "airplaneslive", "airlabs", "demo", "none"]
     requested_mode: Literal["live", "demo"]
     fallback_reason: str | None = None
     server_time: float
@@ -564,7 +566,8 @@ async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Li
     other = _other(ap)
     home = other or HOME_ICAO
     if other:
-        live, planes = True, _field(other).tracker.snapshot()
+        f = _field(other)
+        live, planes = True, f.tracker.snapshot()
     else:
         live = mode == "live" and feed.available
         planes = feed.tracker.snapshot() if live else demo.snapshot()
@@ -574,7 +577,10 @@ async def route(callsign: str = Query(..., min_length=3, max_length=8), mode: Li
     if ac is None:
         out["error"] = "Not on the radar"
         return out
-    if live:
+    if other and (r := f.route(cs)):  # AirLabs said where it flies: live, so it beats the route database
+        out["source"] = "airlabs"
+        r = routes.pick_leg(r, ac.get("category"), home)
+    elif live:
         r, out["error"] = await routes.cache.lookup(cs)
         if r:
             out["source"] = r["source"]

@@ -144,3 +144,82 @@ def test_429_without_retry_after_retries_soon():
     assert not run(go())
     wait = f.sources[0].backoff_until - _t.time()
     assert fields.FIELD_POLL_S - 1 < wait <= fields.RETRY_429_S + 0.5
+
+
+# ---------- AirLabs top-up ----------
+import json  # noqa: E402
+import pathlib  # noqa: E402
+
+from backend import airlabs  # noqa: E402
+
+AIRLABS_BODY = json.loads((pathlib.Path(__file__).parent / "airlabs_vabb.json").read_text())
+
+
+def test_airlabs_states_and_routes():
+    st = airlabs.to_states(AIRLABS_BODY, 11.9)
+    assert len(st) == len(AIRLABS_BODY["response"])
+    a = AIRLABS_BODY["response"][0]
+    s = st[0]
+    assert s[0] == a["hex"] and s[1] == a["flight_icao"] and s[5] == a["lng"] and s[6] == a["lat"]
+    assert abs(s[9] - a["speed"] / 3.6) < 0.01 and s[7] == a["alt"] and not s[8]
+    ground = airlabs.to_states({"response": [{"hex": "abc123", "lat": 19.09, "lng": 72.86, "alt": 20, "speed": None}]}, 11.9)
+    assert ground[0][8] and ground[0][7] is None
+    r = airlabs.routes(AIRLABS_BODY)[a["flight_icao"]]
+    assert [x["iata"] for x in r["stops"]] == [a["dep_iata"], a["arr_iata"]]
+    bom = next(x for x in r["stops"] if x["icao"] == "VABB")
+    assert bom["city"] == "Mumbai" and bom["lat"]
+
+
+def _feeds(fi_planes, calls):
+    def handler(req):
+        calls.append(req.url.host)
+        if req.url.host == "airlabs.co":
+            assert req.url.params["api_key"] == "k" and req.url.params["bbox"].startswith("18.639,")
+            now = __import__("time").time()
+            return httpx.Response(200, json={"response": [{**x, "updated": now - 14} for x in AIRLABS_BODY["response"]]})
+        return httpx.Response(200, json=adsbx(*fi_planes, now=__import__("time").time()))
+    return handler
+
+
+def test_airlabs_tops_up_a_thin_airport_within_its_pace(monkeypatch):
+    monkeypatch.setattr(airlabs, "BUDGET", airlabs.Budget(2))
+    f = fields.Field("VABB", airlabs_key="k")
+    calls = []
+    async def go(n):
+        async with client_for(_feeds([plane("aaa111", 19.0886, 72.86, "ground", 5.0)], calls)) as c:
+            for _ in range(n):
+                f.last_attempt = 0
+                await f.poll_once(c)
+    run(go(2))
+    assert calls.count("airlabs.co") == 1  # thin, but the second poll is inside AIRLABS_EVERY_S
+    assert len(f.tracker.aircraft) == 1 + len(AIRLABS_BODY["response"])
+    a = AIRLABS_BODY["response"][0]
+    assert f.route(a["flight_icao"])["source"] == "airlabs"
+    assert f.status()["extra_sources"]["airlabs"]["used_today"] == 1
+    f.airlabs_at -= airlabs.AIRLABS_EVERY_S + 1
+    run(go(1))
+    f.airlabs_at -= airlabs.AIRLABS_EVERY_S + 1
+    run(go(1))
+    assert calls.count("airlabs.co") == 2 and "allowance" in f.airlabs_error  # daily cap of 2
+
+
+def test_airlabs_not_called_when_the_free_feed_is_busy(monkeypatch):
+    monkeypatch.setattr(airlabs, "BUDGET", airlabs.Budget(5))
+    f = fields.Field("VABB", airlabs_key="k")
+    calls = []
+    busy = [plane(f"b{i:05d}", 19.05 + i * 0.01, 72.80, 2000, 120.0) for i in range(6)]
+    async def go():
+        async with client_for(_feeds(busy, calls)) as c:
+            await f.poll_once(c)
+    run(go())
+    assert "airlabs.co" not in calls and "airlabs" in f.status()["extra_sources"]
+
+
+def test_no_key_no_airlabs():
+    f = fields.Field("VABB")
+    assert "airlabs" not in f.status()["extra_sources"] and f.tracker.stale_s == 60
+
+
+def test_request_urls_are_not_logged():
+    import logging
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING  # AirLabs' key rides in the URL

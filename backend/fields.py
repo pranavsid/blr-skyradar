@@ -20,7 +20,7 @@ import time
 
 import httpx
 
-from . import adsblol, geo, stats, weather
+from . import adsblol, airlabs, geo, stats, weather
 from .tracker import Tracker
 
 log = logging.getLogger("blr-radar.fields")
@@ -81,7 +81,8 @@ class Source:
 
 
 class Field:
-    def __init__(self, icao: str, adsblol_key: str | None = None, airplaneslive_key: str | None = None):
+    def __init__(self, icao: str, adsblol_key: str | None = None, airplaneslive_key: str | None = None,
+                 airlabs_key: str | None = None):
         self.site = geo.site(icao)
         self.ap = self.site.ap
         self.icao = self.site.icao
@@ -97,6 +98,15 @@ class Field:
         if adsblol_key:
             self.sources.append(Source("adsblol", "ADSB.lol", urls["adsblol"], {"x-api-key": adsblol_key},
                                        budget=ADSBLOL_BUDGET))
+        # AirLabs top-up: a slow, scarce feed, asked only while the free ones show few aircraft
+        self.airlabs_key = airlabs_key
+        self.airlabs_at = 0.0
+        self.airlabs_error: str | None = None
+        self.airlabs_count = 0
+        self._airlabs_try = 0.0
+        self.routes: dict[str, tuple[float, dict]] = {}  # callsign -> (expiry, route) from AirLabs
+        if airlabs_key:
+            self.tracker.stale_s = airlabs.AIRLABS_EVERY_S + 30  # an AirLabs position lasts until the next call
         now = time.time()
         self.started = self.last_client_seen = now
         self.last_success = self.last_attempt = 0.0
@@ -118,10 +128,14 @@ class Field:
 
     def status(self) -> dict:
         now = time.time()
+        al = {"airlabs": {"label": "AirLabs", "ok": now - self.airlabs_at < airlabs.AIRLABS_EVERY_S + 60,
+                          "last_error": self.airlabs_error, "count": self.airlabs_count,
+                          "last_success_age_s": round(now - self.airlabs_at, 1) if self.airlabs_at else None,
+                          **airlabs.BUDGET.status()}} if self.airlabs_key else {}
         return {"source": self.source, "last_error": self.last_error,
                 "last_success_age_s": None if not self.last_success else round(now - self.last_success, 1),
                 "poll_interval_s": FIELD_POLL_S, "paused_idle": self.idle,
-                "extra_sources": {s.name: s.status() for s in self.sources}}
+                "extra_sources": {**{s.name: s.status() for s in self.sources}, **al}}
 
     async def poll_once(self, client: httpx.AsyncClient) -> bool:
         """Ask the first feed that answers; True when one did."""
@@ -136,9 +150,54 @@ class Field:
                     src.last_error = f"{src.label}: daily allowance for other airports used"
                     continue
                 if await self._ask(client, src):
+                    await self._top_up(client)
                     return True
+            if await self._top_up(client):
+                return True
             self.last_error = "; ".join(s.last_error for s in self.sources if s.last_error) or "no feed answered"
             return False
+
+    def thin(self, now: float | None = None) -> bool:
+        """Fewer than airlabs.THIN_BELOW aircraft heard from the free feeds in the last minute."""
+        now = now or time.time()
+        heard = sum(1 for a in self.tracker.aircraft.values() if now - a.time_position < 60 and a.source != "airlabs")
+        return heard < airlabs.THIN_BELOW
+
+    async def _top_up(self, client: httpx.AsyncClient) -> bool:
+        """One AirLabs call when the airport looks thin, within its pace and the shared daily allowance."""
+        now = time.time()
+        if not self.airlabs_key or now - self.airlabs_at < airlabs.AIRLABS_EVERY_S or not self.thin(now):
+            return False
+        if self.airlabs_error and now - self._airlabs_try < 300:
+            return False  # failed lately: wait 5 min before spending another call
+        if not airlabs.BUDGET.take(now):
+            self.airlabs_error = "AirLabs: daily allowance used"
+            return False
+        self._airlabs_try = now
+        try:
+            r = await client.get(airlabs.URL, params=airlabs.params(self.site.bbox, self.airlabs_key), timeout=HTTP_TIMEOUT)
+            body = r.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            self.airlabs_error = f"AirLabs unreachable: {type(exc).__name__}"
+            return False
+        if r.status_code != 200 or "error" in body:
+            err = body.get("error") if isinstance(body, dict) else None
+            self.airlabs_error = f"AirLabs: {(err or {}).get('message') or f'HTTP {r.status_code}'}"[:160]
+            return False
+        states = airlabs.to_states(body, self.site.elev)
+        self.tracker.ingest(states, now, source="airlabs")
+        exp = now + airlabs.ROUTE_TTL_S
+        self.routes.update({cs: (exp, r_) for cs, r_ in airlabs.routes(body).items()})
+        for cs in [cs for cs, (e, _) in self.routes.items() if e < now]:
+            del self.routes[cs]
+        self.airlabs_at, self.airlabs_error, self.airlabs_count = now, None, len(states)
+        self.last_success = now
+        self.source = self.source or "airlabs"
+        return True
+
+    def route(self, callsign: str) -> dict | None:
+        hit = self.routes.get(callsign.strip().upper())
+        return hit[1] if hit and hit[0] > time.time() else None
 
     async def _ask(self, client: httpx.AsyncClient, src: Source) -> bool:
         await adsblol.gate(src.url)
