@@ -283,7 +283,10 @@
       banner.textContent = `Live data unavailable: ${resp.fallback_reason || 'unknown'}. Showing the demo simulation until live data returns.`;
       banner.classList.remove('hidden');
     } else if (resp.source === 'none') {
-      banner.textContent = `No live data for ${AP.iata} yet: ${resp.fallback_reason || 'waiting for the flight feed'}.`;
+      const limited = /429/.test(resp.fallback_reason || '');
+      banner.textContent = limited
+        ? `No live planes for ${AP.iata} yet: the free flight feeds are turning this server away (too many requests). Retrying every few seconds.`
+        : `No live data for ${AP.iata} yet: ${resp.fallback_reason || 'waiting for the flight feed'}.`;
       banner.classList.remove('hidden');
     } else if (live && resp.count === 0) {
       banner.textContent = `The live feed reports no aircraft in the ${AP.iata} box right now.${AP.home ? ' Switch to Demo to see simulated traffic.' : ''}`;
